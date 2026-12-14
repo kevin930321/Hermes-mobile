@@ -203,18 +203,20 @@ impl Ui {
             }
         }
         let text = text.to_string();
+        // Only the bytes cross to the worker (an interface image cannot).
+        let parts: Vec<(bool, String, String, Vec<u8>)> = attached.into_iter().map(|a| (a.is_image(), a.name, a.mime, a.bytes)).collect();
         std::thread::spawn(move || {
             let mut images = Vec::new();
             let mut files = Vec::new();
             let mut failed = Vec::new();
-            for a in attached {
-                if a.is_image() {
-                    match prepare_upload(&a.name, &a.mime, a.bytes) {
+            for (picture, name, mime, bytes) in parts {
+                if picture {
+                    match prepare_upload(&name, &mime, bytes) {
                         Ok(upload) => images.push(upload),
-                        Err(error) => failed.push(format!("{}: {error}", a.name)),
+                        Err(error) => failed.push(format!("{name}: {error}")),
                     }
                 } else {
-                    files.push(Upload { name: a.name, bytes: a.bytes });
+                    files.push(Upload { name, bytes });
                 }
             }
             if !failed.is_empty() {
