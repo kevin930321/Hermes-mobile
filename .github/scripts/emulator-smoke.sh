@@ -51,9 +51,15 @@ launch media          14-media        10
 adb shell 'echo hermes picker test > /sdcard/Download/hermes-test.txt'
 adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || true
 launch picker         15-picker       10
-focus="$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2)"
-echo "$focus"
-if echo "$focus" | grep -qi documentsui; then
+# The picker is on top when DocumentsUI is the resumed activity; window focus can lag behind it.
+picker_up=false
+for _ in 1 2 3 4 5; do
+  focus="$(adb shell dumpsys activity activities | grep -E 'ResumedActivity|mFocusedApp' | head -3; adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1)"
+  echo "$focus"
+  if echo "$focus" | grep -qi documentsui; then picker_up=true; break; fi
+  sleep 2
+done
+if $picker_up; then
   echo "ok: the system file picker opened"
   # Find the test file in the picker and tap it (Recent, else the Downloads root).
   tap_file() {
