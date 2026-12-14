@@ -330,6 +330,11 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         "effort" => app.set_overlay(8),
         "tasks" => app.set_todos_open(true),
         "media" => with_ui(|ui| ui.demo_media()),
+        // The emulator job checks that the system file manager opens over the app.
+        "picker" => {
+            let timer = Box::leak(Box::new(slint::Timer::default()));
+            timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(1500), || with_ui(|ui| ui.open_picker()));
+        }
         "skills" | "memory" | "config" | "files-panel" | "editor" => {
             with_ui(|ui| ui.demo_pages());
             match scene {

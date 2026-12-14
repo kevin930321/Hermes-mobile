@@ -46,6 +46,17 @@ launch skills         12-skills       10
 launch files-panel    13-files-panel  10
 launch media          14-media        10
 
+# The attach button opens the system's file manager through the Java picker shim.
+launch picker         15-picker       10
+focus="$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2)"
+echo "$focus"
+if echo "$focus" | grep -qi documentsui; then
+  echo "ok: the system file picker opened"
+else
+  echo "::error::The system file picker did not open"
+  status=1
+fi
+
 adb shell setprop debug.hermes.demo ""
 adb logcat -d > "$OUT/logcat-full.txt" || true
 grep -E "RustStdoutStderr|slint|hermes|AndroidRuntime|DEBUG|libc|FATAL|$PKG" "$OUT/logcat-full.txt" > "$OUT/logcat-app.txt" || true
