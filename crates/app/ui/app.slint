@@ -1700,13 +1700,6 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    Tile {
-                        icon: @image-url("../assets/icons/settings.svg");
-                        tapped => {
-                            App.drawer = false;
-                            App.overlay = 5;
-                        }
-                    }
                 }
             }
             }
@@ -2051,7 +2044,7 @@ export component AppWindow inherits Window {
                     }
                     Text {
                         horizontal-stretch: 1;
-                        text: Tr.photos;
+                        text: App.picker-tab == 0 ? Tr.photos : Tr.files;
                         font-family: Theme.display;
                         font-weight: 300;
                         font-size: 30px;
