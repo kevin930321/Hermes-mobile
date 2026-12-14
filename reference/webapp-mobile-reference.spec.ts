@@ -182,12 +182,14 @@ async function journey(page: Page, provider: ScriptedProvider, scheme: string, f
   await dump(page, p('01-new-chat'))
   await labels(page, p('01-new-chat'))
 
-  if (await tryClick(page, [/open sidebar/i, /show sidebar/i, /sidebar/i, /menu/i, /chats/i])) {
-    await dump(page, p('02-sidebar'))
-    await labels(page, p('02-sidebar'))
+  await openSheet(page, p('02-sidebar'))
+
+  // The View menu (Settings and the rest).
+  if (await tryClick(page, [/^View$/])) {
+    await dump(page, p('03-view-menu'))
+    await labels(page, p('03-view-menu'))
     await page.keyboard.press('Escape')
-    await page.mouse.click(400, 450).catch(() => undefined)
-    await page.waitForTimeout(800)
+    await page.waitForTimeout(500)
   }
 
   if (first) {
@@ -209,6 +211,7 @@ async function journey(page: Page, provider: ScriptedProvider, scheme: string, f
     await page.waitForTimeout(2500)
   }
 
+  await openSheet(page, p('16-sidebar-with-chat'))
   const viewport = page.locator('[data-slot="aui_thread-viewport"]').filter({ visible: true }).first()
   await dump(page, p('10-conversation-end'))
   await labels(page, p('10-conversation-end'))
@@ -256,12 +259,51 @@ async function journey(page: Page, provider: ScriptedProvider, scheme: string, f
     await dump(page, p('20-right-panel'))
     await labels(page, p('20-right-panel'))
     await page.keyboard.press('Escape')
+    await page.waitForTimeout(500)
   }
 
-  if (await tryClick(page, [/settings/i])) {
-    await dump(page, p('30-settings'))
-    await page.keyboard.press('Escape')
+  // Full pages: what the rail opens.
+  for (const [route, name] of [
+    ['#/capabilities', '30-capabilities'],
+    ['#/agents', '31-agents'],
+    ['#/settings', '32-settings'],
+    ['#/artifacts', '33-artifacts'],
+    ['#/cron', '34-cron'],
+    ['#/inbox', '35-inbox']
+  ]) {
+    await page.evaluate(hash => {
+      window.location.hash = hash
+    }, route)
+    await page.waitForTimeout(2500)
+    await dump(page, p(name))
+    await labels(page, p(name))
   }
+  await page.evaluate(() => {
+    window.location.hash = '#/kanban'
+  })
+  await page.waitForTimeout(2000)
+  const nav = page.locator('[data-slot="portal-workspace-page-nav-toggle"]').filter({ visible: true }).first()
+  if (await nav.count()) {
+    await nav.click().catch(() => undefined)
+    await page.waitForTimeout(1000)
+    await dump(page, p('36-nav-sheet'))
+    await labels(page, p('36-nav-sheet'))
+  }
+}
+
+/** The compact sessions sheet, from the leading Menu. */
+async function openSheet(page: Page, name: string): Promise<void> {
+  const toggle = page
+    .locator('[data-slot="portal-compact-nav-toggle"], [data-slot="portal-chats-toggle"], [data-slot="portal-simple-chats-toggle"]')
+    .filter({ visible: true })
+    .first()
+  if (!(await toggle.count())) return
+  await toggle.click().catch(() => undefined)
+  await page.waitForTimeout(1200)
+  await dump(page, name)
+  await labels(page, name)
+  await page.mouse.click(404, 200).catch(() => undefined)
+  await page.waitForTimeout(800)
 }
 
 test('the Webapp on a phone, for the Hermes Mobile reference', async () => {
