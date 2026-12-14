@@ -11,9 +11,11 @@ export struct SessionEntry {
 
 // One cell of a table. `weight` is the column's natural width in px at 100% text size; the
 // interface shares the row's width out in proportion. align: 0 left · 1 center · 2 right
+// `least` is the narrowest the column can wrap to (its longest word).
 export struct TableCell {
     text: styled-text,
     weight: float,
+    least: float,
     align: int,
 }
 
@@ -47,8 +49,10 @@ export struct Row {
     // Inside an opened work group.
     nested: bool,
     table: [TableLine],
-    // The table's natural width in px at 100% text size (the sum of its column weights).
+    // The table's natural width in px at 100% text size (the sum of its column weights), and
+    // the narrowest it can wrap to (the sum of the columns' `least`).
     table-width: float,
+    table-least: float,
 }
 
 export struct ModelEntry {

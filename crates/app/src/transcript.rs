@@ -57,19 +57,34 @@ pub fn text_width(text: &str, size: f32) -> f32 {
 
 /// Narrowest and widest a column is drawn at its natural size, in px; wider text wraps.
 const COLUMN_MIN: f32 = 64.0;
+/// The narrowest any column wraps to.
+const COLUMN_LEAST: f32 = 48.0;
 const COLUMN_MAX: f32 = 280.0;
 /// The cell's horizontal padding (10px each side).
 const CELL_PADDING: f32 = 20.0;
 
-pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32) {
+/// A table's rows, its natural width and the narrowest it wraps to (px at 100% text size).
+pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32, f32) {
     let cols = align.len().max(rows.first().map(Vec::len).unwrap_or(0));
     let mut weights = vec![COLUMN_MIN; cols];
+    let mut least = vec![COLUMN_LEAST; cols];
     for (r, cells) in rows.iter().enumerate() {
         let size = if r == 0 { 12.5 * 1.06 } else { 13.5 };
         for (c, cell) in cells.iter().enumerate().take(cols) {
-            let natural = text_width(&strip_inline(cell), size) + CELL_PADDING + 2.0;
+            let plain = strip_inline(cell);
+            let natural = text_width(&plain, size) + CELL_PADDING + 2.0;
             weights[c] = weights[c].max(natural.min(COLUMN_MAX));
+            // A word does not break, so the longest one is as narrow as the column can get;
+            // CJK text breaks anywhere and needs only a few characters.
+            let word = plain
+                .split_whitespace()
+                .map(|w| if w.chars().any(|ch| (ch as u32) >= 0x1100) { text_width(&w.chars().take(3).collect::<String>(), size) } else { text_width(w, size) })
+                .fold(0.0, f32::max);
+            least[c] = least[c].max((word + CELL_PADDING + 2.0).min(COLUMN_MAX));
         }
+    }
+    for c in 0..cols {
+        least[c] = least[c].min(weights[c]);
     }
     let lines = rows
         .iter()
@@ -81,6 +96,7 @@ pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32) {
                     TableCell {
                         text: if r == 0 && !text.is_empty() { rich(&format!("**{}**", strip_inline(text))) } else { rich(text) },
                         weight: weights[c],
+                        least: least[c],
                         align: match align.get(c).copied().unwrap_or_default() {
                             Align::Left => 0,
                             Align::Center => 1,
@@ -92,7 +108,7 @@ pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32) {
             TableLine { cells: ModelRc::new(VecModel::from(cells)), header: r == 0 }
         })
         .collect();
-    (lines, weights.iter().sum())
+    (lines, weights.iter().sum(), least.iter().sum())
 }
 
 fn tool_output(text: &str) -> String {
@@ -153,8 +169,8 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                     Block::Quote(text) => Row { rich: rich(&text), ..row(5, gap) },
                     Block::Rule => row(6, gap + 4),
                     Block::Table { rows: cells, align } => {
-                        let (lines, width) = table(&cells, &align);
-                        Row { table: ModelRc::new(VecModel::from(lines)), table_width: width, ..row(11, gap) }
+                        let (lines, width, narrowest) = table(&cells, &align);
+                        Row { table: ModelRc::new(VecModel::from(lines)), table_width: width, table_least: narrowest, ..row(11, gap) }
                     }
                 };
                 previous_list = is_list;
@@ -472,7 +488,7 @@ mod tests {
     #[test]
     fn tables_share_width_by_content() {
         let rows = vec![vec!["Area".to_string(), "Status".to_string()], vec!["Rail".to_string(), "A much longer status line that will wrap".to_string()]];
-        let (lines, width) = table(&rows, &[Align::Left, Align::Right]);
+        let (lines, width, narrowest) = table(&rows, &[Align::Left, Align::Right]);
         assert_eq!(lines.len(), 2);
         assert!(lines[0].header && !lines[1].header);
         use slint::Model;
@@ -482,6 +498,9 @@ mod tests {
         assert!(second.weight > first.weight && second.weight <= COLUMN_MAX);
         assert_eq!(second.align, 2);
         assert!((width - (first.weight + second.weight)).abs() < 0.01);
+        // The long status wraps down to its longest word; the short column stays as it is.
+        assert!(second.least < second.weight);
+        assert!((narrowest - (first.least + second.least)).abs() < 0.01);
     }
 
     #[test]

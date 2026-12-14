@@ -383,7 +383,13 @@ component WorkGroup inherits Rectangle {
 component TableGrid inherits Rectangle {
     in property <[TableLine]> lines;
     in property <float> natural;
-    property <length> grid-width: max(self.width, root.natural * 1px * Theme.chat-scale);
+    in property <float> least;
+    // As wide as the conversation; wider (scrolling sideways) only when the columns cannot wrap
+    // narrower than that.
+    property <length> grid-width: max(self.width, root.least * 1px * Theme.chat-scale);
+    // Room the columns share beyond their narrowest, and the scale they share it in.
+    property <length> spare: root.grid-width - root.least * 1px * Theme.chat-scale;
+    property <float> stretch: max(1, root.natural - root.least);
     border-radius: 6px;
     border-width: 1px;
     border-color: Theme.ink-10;
@@ -402,7 +408,11 @@ component TableGrid inherits Rectangle {
                 background: tl.header ? Theme.ink-4 : transparent;
                 HorizontalLayout {
                     for cell in tl.cells: HorizontalLayout {
-                        width: root.natural > 0 ? cell.weight / root.natural * root.grid-width : 0px;
+                        // With room for every column at its natural width, widths follow the
+                        // content; with less, each keeps its narrowest and shares the rest.
+                        width: root.grid-width >= root.natural * 1px * Theme.chat-scale
+                            ? cell.weight / max(1, root.natural) * root.grid-width
+                            : cell.least * 1px * Theme.chat-scale + root.spare * (cell.weight - cell.least) / root.stretch;
                         padding-left: 10px;
                         padding-right: 10px;
                         padding-top: tl.header ? 8px : 7px;
@@ -605,6 +615,7 @@ export component TranscriptRow inherits Rectangle {
         if root.line.kind == 11: TableGrid {
             lines: root.line.table;
             natural: root.line.table-width;
+            least: root.line.table-least;
         }
 
         if root.line.kind == 12: WorkGroup {
