@@ -7,6 +7,7 @@
 
 use crate::{Row, TableCell, TableLine};
 use hermes_core::markdown::{parse_blocks, sanitize_inline, strip_inline, Align, Block};
+use hermes_core::model::{file_name, media_parts, MediaPart};
 use hermes_core::{Item, ItemKind, ToolStatus};
 use slint::{ModelRc, StyledText, VecModel};
 use std::collections::hash_map::DefaultHasher;
@@ -150,12 +151,45 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
     let mut rows = match item.kind {
         // 30px between turns (`--portal-conversation-turn-gap`).
         ItemKind::User => {
-            vec![Row { text: item.text.as_str().into(), key: item_key(item).into(), extra: clock(item.timestamp).into(), ..row(0, lead(30, 30)) }]
+            let mut rows = Vec::new();
+            if !item.text.is_empty() || item.attachments.is_empty() {
+                rows.push(Row { text: item.text.as_str().into(), key: item_key(item).into(), extra: clock(item.timestamp).into(), ..row(0, lead(30, 30)) });
+            }
+            // What came with the message: one line each under the bubble, as the webapp has it.
+            for reference in &item.attachments {
+                let (kind, value) = reference.split_once(':').unwrap_or(("file", reference.as_str()));
+                let openable = matches!(kind, "file" | "image") && (value.starts_with('/') || value.starts_with("~/"));
+                let gap = if rows.is_empty() { lead(30, 30) } else { 4 };
+                rows.push(Row {
+                    text: if openable { value.into() } else { file_name(value).into() },
+                    aux: if openable { value.into() } else { Default::default() },
+                    level: if kind == "image" { 1 } else { 0 },
+                    ..row(16, gap)
+                });
+            }
+            rows
         }
         ItemKind::Assistant => {
             let mut rows = Vec::new();
             let mut previous_list = false;
-            for block in parse_blocks(&item.text) {
+            // Files the reply hands over (`MEDIA:` lines) become cards where it placed them.
+            let blocks: Vec<Result<Block, String>> = media_parts(&item.text)
+                .into_iter()
+                .flat_map(|part| match part {
+                    MediaPart::Text(text) => parse_blocks(&text).into_iter().map(Ok).collect::<Vec<_>>(),
+                    MediaPart::File(path) => vec![Err(path)],
+                })
+                .collect();
+            for block in blocks {
+                let block = match block {
+                    Ok(block) => block,
+                    Err(path) => {
+                        let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
+                        rows.push(Row { text: file_name(&path).into(), aux: path.into(), ..row(15, gap) });
+                        previous_list = false;
+                        continue;
+                    }
+                };
                 // 20px under the prompt (`--turn-block-gap`), 12px between blocks.
                 let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
                 let is_list = matches!(block, Block::ListItem { .. });
@@ -518,6 +552,23 @@ mod tests {
         assert_eq!(header.aux, "read file README.md");
         assert!(live.live_group);
         assert_eq!(live.rows.len(), 2);
+    }
+
+    #[test]
+    fn attachments_and_handed_files_render_as_their_own_rows() {
+        let mut t = Transcript::new();
+        t.load_history(&[
+            json!({"role": "user", "text": "@file:/h/a/report.md\n\nRead it\n\n--- Attached Context ---\n\n@file:/h/a/report.md\n```markdown\n# Long\n```"}),
+            json!({"role": "assistant", "text": "Done:\n\nMEDIA:/h/out/summary.md\n\n## After"}),
+        ]);
+        let r = draw(&t, &HashSet::new(), false);
+        let kinds: Vec<i32> = r.rows.iter().map(|r| r.kind).collect();
+        // bubble · its file · paragraph · the handed-over file · heading · copy/retry
+        assert_eq!(kinds, vec![0, 16, 1, 15, 2, 13]);
+        assert_eq!(r.rows[0].text, "Read it");
+        assert_eq!(r.rows[1].aux, "/h/a/report.md");
+        assert_eq!(r.rows[3].text, "summary.md");
+        assert_eq!(r.rows[3].aux, "/h/out/summary.md");
     }
 
     #[test]

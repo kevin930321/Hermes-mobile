@@ -299,6 +299,61 @@ mod imp {
         })
     }
 
+    /// Save a file in the phone's Download folder (`Download/Hermes`); answers where it went.
+    /// Android 10 and later take it through MediaStore without any permission; older ones
+    /// keep it in the app's own Download folder.
+    pub fn save_download(name: &str, mime: &str, bytes: &[u8]) -> Result<String, String> {
+        let name = if name.trim().is_empty() { "download" } else { name.trim() };
+        let mime = if mime.is_empty() { "application/octet-stream" } else { mime };
+        let older = with_activity(|env, activity| {
+            env.with_local_frame(32, |env| {
+                if sdk_int(env)? >= 29 {
+                    let resolver = env.call_method(activity, "getContentResolver", "()Landroid/content/ContentResolver;", &[])?.l()?;
+                    let values = env.new_object("android/content/ContentValues", "()V", &[])?;
+                    for (key, value) in [("_display_name", name), ("mime_type", mime), ("relative_path", "Download/Hermes")] {
+                        let k = env.new_string(key)?;
+                        let v = env.new_string(value)?;
+                        env.call_method(&values, "put", "(Ljava/lang/String;Ljava/lang/String;)V", &[JValue::Object(&k), JValue::Object(&v)])?;
+                    }
+                    let collection = env.get_static_field("android/provider/MediaStore$Downloads", "EXTERNAL_CONTENT_URI", "Landroid/net/Uri;")?.l()?;
+                    let uri = env
+                        .call_method(
+                            &resolver,
+                            "insert",
+                            "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+                            &[JValue::Object(&collection), JValue::Object(&values)],
+                        )?
+                        .l()?;
+                    if uri.is_null() {
+                        return Err(jni::errors::Error::NullPtr("MediaStore refused the file"));
+                    }
+                    let stream = env.call_method(&resolver, "openOutputStream", "(Landroid/net/Uri;)Ljava/io/OutputStream;", &[JValue::Object(&uri)])?.l()?;
+                    let data = env.byte_array_from_slice(bytes)?;
+                    env.call_method(&stream, "write", "([B)V", &[JValue::Object(&data)])?;
+                    env.call_method(&stream, "close", "()V", &[])?;
+                    Ok(None)
+                } else {
+                    let kind = env.new_string("Download")?;
+                    let dir = env.call_method(activity, "getExternalFilesDir", "(Ljava/lang/String;)Ljava/io/File;", &[JValue::Object(&kind)])?.l()?;
+                    if dir.is_null() {
+                        return Err(jni::errors::Error::NullPtr("no Download folder"));
+                    }
+                    let path: JString = env.call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?.into();
+                    let path: String = env.get_string(&path)?.into();
+                    Ok(Some(path))
+                }
+            })
+        })?;
+        match older {
+            None => Ok(format!("Download/Hermes/{name}")),
+            Some(dir) => {
+                let target = PathBuf::from(&dir).join(name);
+                std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
+                Ok(target.display().to_string())
+            }
+        }
+    }
+
     /// Post a notification that opens the app when tapped.
     pub fn notify(title: &str, text: &str) -> Result<(), String> {
         with_activity(|env, activity| {
@@ -414,6 +469,16 @@ mod imp {
 
     pub fn notify(_title: &str, _text: &str) -> Result<(), String> {
         Ok(())
+    }
+
+    /// On a desktop host: the user's Downloads folder.
+    pub fn save_download(name: &str, _mime: &str, bytes: &[u8]) -> Result<String, String> {
+        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).ok_or("no home folder")?;
+        let dir = PathBuf::from(home).join("Downloads");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let target = dir.join(if name.is_empty() { "download" } else { name });
+        std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
+        Ok(target.display().to_string())
     }
 }
 

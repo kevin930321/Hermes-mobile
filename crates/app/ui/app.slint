@@ -6,7 +6,7 @@
 
 import { Theme, Tr } from "theme.slint";
 import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar } from "widgets.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner } from "widgets.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
 import "../assets/fonts/HMSans-SemiBold.ttf";
@@ -993,44 +993,6 @@ export component AppWindow inherits Window {
                                                 }
                                             }
                                         }
-                                        // How full the context window is; tap for the details.
-                                        if App.has-usage: Rectangle {
-                                            width: usage-row.preferred-width + 16px;
-                                            border-radius: 3px;
-                                            background: usage-touch.pressed ? Theme.ink-7 : transparent;
-                                            usage-row := HorizontalLayout {
-                                                x: 8px;
-                                                spacing: 6px;
-                                                VerticalLayout {
-                                                    alignment: center;
-                                                    Rectangle {
-                                                        width: 28px;
-                                                        height: 4px;
-                                                        border-radius: 2px;
-                                                        background: Theme.ink-10;
-                                                        Rectangle {
-                                                            x: 0px;
-                                                            width: parent.width * clamp(App.usage-fill, 0, 1);
-                                                            height: parent.height;
-                                                            border-radius: 2px;
-                                                            background: App.usage-fill >= 0.85 ? Theme.danger-ink : App.usage-fill >= 0.6 ? Theme.pending : Theme.text-3;
-                                                        }
-                                                    }
-                                                }
-                                                Text {
-                                                    text: App.usage-label;
-                                                    color: Theme.text-3;
-                                                    font-size: 12px;
-                                                    vertical-alignment: center;
-                                                }
-                                            }
-                                            usage-touch := TouchArea {
-                                                clicked => {
-                                                    keys.focus();
-                                                    App.overlay = 9;
-                                                }
-                                            }
-                                        }
                                         Rectangle {
                                             horizontal-stretch: 1;
                                         }
@@ -1641,7 +1603,7 @@ export component AppWindow inherits Window {
         }
 
         // ---- floating layers: one scrim, then whichever sheet or dialog is open ----
-        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8 || App.overlay == 9: Rectangle {
+        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8: Rectangle {
             background: Theme.scrim;
             TouchArea {
                 clicked => {
@@ -1773,82 +1735,6 @@ export component AppWindow inherits Window {
             }
         }
 
-        // What the conversation has used, and a way to make room.
-        if App.overlay == 9: Rectangle {
-            x: 0px;
-            y: root.height - self.height;
-            width: root.width;
-            height: usage-sheet.preferred-height;
-            background: Theme.floating;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.ink-14;
-            TouchArea { }
-            usage-sheet := VerticalLayout {
-                padding: 18px;
-                padding-bottom: root.bottom-safe + 16px;
-                spacing: 12px;
-                Text {
-                    text: Tr.usage;
-                    font-family: Theme.display;
-                    font-weight: 300;
-                    font-size: 24px;
-                    letter-spacing: -1px;
-                    color: Theme.text;
-                }
-                Rectangle {
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.ink-10;
-                    Rectangle {
-                        x: 0px;
-                        width: parent.width * clamp(App.usage-fill, 0, 1);
-                        height: parent.height;
-                        border-radius: 4px;
-                        background: App.usage-fill >= 0.85 ? Theme.danger-ink : App.usage-fill >= 0.6 ? Theme.pending : Theme.brand-ink;
-                    }
-                }
-                for line in [
-                    { label: Tr.context, value: App.usage-context },
-                    { label: Tr.tokens, value: App.usage-tokens },
-                    { label: Tr.cost, value: App.usage-cost },
-                ]: VerticalLayout {
-                    if line.value != "": HorizontalLayout {
-                    height: 24px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: line.label;
-                        color: Theme.text-3;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: line.value;
-                        color: Theme.text;
-                        font-family: Theme.mono;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                    }
-                    }
-                }
-                Text {
-                    text: Tr.compress-why;
-                    color: Theme.text-4;
-                    font-size: 12.5px;
-                    wrap: word-wrap;
-                }
-                Btn {
-                    label: Tr.compress;
-                    enabled: !App.running;
-                    tapped => {
-                        App.compress();
-                        App.overlay = 0;
-                    }
-                }
-            }
-        }
-
         // The reasoning level.
         if App.overlay == 8: Rectangle {
             x: 0px;
@@ -1902,6 +1788,87 @@ export component AppWindow inherits Window {
                         clicked => {
                             App.pick-effort(e.id);
                             App.overlay = 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        // A file opened from the conversation: its text, rendered, or its picture.
+        if App.overlay == 10: Rectangle {
+            background: Theme.stage-solid;
+            TouchArea { }
+            VerticalLayout {
+                padding-top: root.top-inset;
+                padding-bottom: root.bottom-safe;
+                HorizontalLayout {
+                    height: 56px;
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 6px;
+                    Tile {
+                        icon: @image-url("../assets/icons/x.svg");
+                        tapped => {
+                            App.overlay = 0;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: App.preview-title;
+                        color: Theme.text;
+                        font-size: 16px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Tile {
+                        icon: @image-url("../assets/icons/arrow-down.svg");
+                        tapped => {
+                            App.download-file(App.preview-path);
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if App.preview-state == 0: Spinner { }
+                    if App.preview-state == 1: Flickable {
+                        VerticalLayout {
+                            alignment: start;
+                            padding-top: 12px;
+                            padding-bottom: 24px;
+                            for line in App.preview-rows: TranscriptRow {
+                                line: line;
+                            }
+                        }
+                    }
+                    if App.preview-state == 2: Image {
+                        width: parent.width - 24px;
+                        height: parent.height - 24px;
+                        source: App.preview-image;
+                        image-fit: contain;
+                    }
+                    if App.preview-state == 3: VerticalLayout {
+                        alignment: center;
+                        padding: 32px;
+                        spacing: 16px;
+                        Text {
+                            text: App.preview-message;
+                            color: Theme.text-3;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                        }
+                        Btn {
+                            label: Tr.download;
+                            tapped => {
+                                App.download-file(App.preview-path);
+                            }
                         }
                     }
                 }

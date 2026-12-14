@@ -337,7 +337,7 @@ component CodeBox inherits Rectangle {
 }
 
 // A spinner: the loader glyph turning once a second, only while it is shown.
-component Spinner inherits Rectangle {
+export component Spinner inherits Rectangle {
     in property <color> tint: Theme.brand-ink;
     in property <length> size: 14px;
     width: root.size;
@@ -805,6 +805,114 @@ export component TranscriptRow inherits Rectangle {
                 color: Theme.text-4;
                 font-size: 11px;
                 vertical-alignment: center;
+            }
+        }
+
+        // A file the reply hands over: open it here, or save it to the phone.
+        if root.line.kind == 15: Rectangle {
+            height: 52px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.ink-10;
+            background: Theme.ink-4;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: @image-url("../assets/icons/file-text.svg");
+                        size: 16px;
+                        tint: Theme.text-3;
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.line.text;
+                    color: Theme.text;
+                    font-size: 14px * Theme.chat-scale;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 3px;
+                        background: dl-touch.pressed ? Theme.ink-7 : transparent;
+                        Icon {
+                            source: @image-url("../assets/icons/arrow-down.svg");
+                            size: 16px;
+                            tint: Theme.text-2;
+                        }
+                        dl-touch := TouchArea {
+                            clicked => {
+                                App.download-file(root.line.aux);
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: open-label.preferred-width + 20px;
+                        height: 32px;
+                        border-radius: 3px;
+                        border-width: 1px;
+                        border-color: Theme.ink-14;
+                        background: open-touch.pressed ? Theme.ink-7 : transparent;
+                        open-label := Text {
+                            text: Tr.preview;
+                            color: Theme.text;
+                            font-size: 13px;
+                        }
+                        open-touch := TouchArea {
+                            clicked => {
+                                App.open-file(root.line.aux);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A file that came with the person's message, under its bubble.
+        if root.line.kind == 16: HorizontalLayout {
+            alignment: end;
+            padding-left: 28px;
+            Rectangle {
+                height: 30px;
+                border-radius: 3px;
+                background: chip-touch.pressed ? Theme.ink-7 : transparent;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: root.line.level == 1 ? @image-url("../assets/icons/eye.svg") : @image-url("../assets/icons/file-text.svg");
+                            size: 13px;
+                            tint: Theme.text-4;
+                        }
+                    }
+                    Text {
+                        text: root.line.text;
+                        color: root.line.aux != "" ? Theme.text-2 : Theme.text-3;
+                        font-size: 12.5px * Theme.chat-scale;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                chip-touch := TouchArea {
+                    enabled: root.line.aux != "";
+                    clicked => {
+                        App.open-file(root.line.aux);
+                    }
+                }
             }
         }
 

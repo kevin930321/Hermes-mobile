@@ -204,6 +204,15 @@ export global App {
     in property <string> usage-tokens;
     in property <string> usage-cost;
 
+    // ---- a file opened from the conversation (overlay 10) ----
+    in property <string> preview-title;
+    in property <string> preview-path;
+    // 0 loading · 1 text (rows) · 2 image · 3 nothing to show (message)
+    in property <int> preview-state: 0;
+    in property <[Row]> preview-rows;
+    in property <image> preview-image;
+    in property <string> preview-message;
+
     // ---- composing ----
     in property <[CompletionEntry]> completions;
     in property <[EffortEntry]> efforts;
@@ -261,6 +270,8 @@ export global App {
     callback open-link(string);
     callback toggle(string);
     callback select-agent(string);
+    callback open-file(string);
+    callback download-file(string);
     callback steer-queued(string);
     callback cancel-queued(string);
     callback edit-queued(string);

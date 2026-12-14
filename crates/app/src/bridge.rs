@@ -1,6 +1,7 @@
 //! Engine updates → interface state. Everything here runs on the UI thread.
 
 mod compose;
+mod files;
 mod status;
 
 use crate::transcript::{self, Cache, Context};
@@ -21,6 +22,16 @@ pub fn decode_image(bytes: &[u8]) -> Option<slint::Image> {
     let decoded = image::load_from_memory(bytes).ok()?.thumbnail(256, 256).to_rgba8();
     let (w, h) = decoded.dimensions();
     let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(decoded.as_raw(), w, h);
+    Some(slint::Image::from_rgba8(buffer))
+}
+
+/// A picture as a preview shows it, at most 2048px on a side.
+pub fn decode_full_image(bytes: &[u8]) -> Option<slint::Image> {
+    let decoded = image::load_from_memory(bytes).ok()?;
+    let decoded = if decoded.width() > 2048 || decoded.height() > 2048 { decoded.thumbnail(2048, 2048) } else { decoded };
+    let rgba = decoded.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(rgba.as_raw(), w, h);
     Some(slint::Image::from_rgba8(buffer))
 }
 
@@ -101,6 +112,8 @@ pub struct Ui {
     // ---- around the conversation (see `status.rs`) ----
     todos: Rc<VecModel<TodoEntry>>,
     queue: Rc<VecModel<QueueEntry>>,
+    /// The file the open preview waits for.
+    previewing: String,
 }
 
 impl Ui {
@@ -153,6 +166,7 @@ impl Ui {
             models_asked_for: String::new(),
             todos: Rc::new(VecModel::default()),
             queue: Rc::new(VecModel::default()),
+            previewing: String::new(),
         };
         let app = window.global::<App>();
         app.set_rows(ModelRc::from(ui.rows.clone()));
@@ -592,6 +606,7 @@ impl Ui {
             }
             Update::Completions { text, items, replace_from } => self.show_completions(text, items, replace_from),
             Update::Prefill(text) => self.prefill(&text),
+            Update::File { path, name, mime, bytes, download } => self.file_arrived(path, name, mime, bytes, download),
             Update::Todos(todos) => self.show_todos(todos),
             Update::Queue(queue) => self.show_queue(queue),
             Update::Usage(usage) => self.show_usage(usage),

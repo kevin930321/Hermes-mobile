@@ -148,6 +148,35 @@ pub fn conversation(running: bool) -> Vec<Update> {
     ]
 }
 
+/// A message that carried a file, and a reply that hands one over.
+pub fn files() -> Vec<Update> {
+    let mut t = Transcript::new();
+    t.load_history(&[
+        json!({"role": "user", "text": "@file:/home/ubuntu/.hermes/attachments/web-4d2c-Hermes-Agent-Apify.md\n\n幫我評估一下在這台主機上部署全自動方案的可行性，先做本機環境檢查與網路搜索研究就好，並給我評估報告\n\n--- Attached Context ---\n\n📄 @file:/home/ubuntu/.hermes/attachments/web-4d2c-Hermes-Agent-Apify.md (15110 tokens)\n```markdown\n# 用 Hermes Agent 在 Apify 上架賺錢\n| 步驟 | 把關模式 |\n|---|---|\n```", "row_id": 3, "timestamp": now_secs() - 3000.0}),
+        json!({"role": "assistant", "text": "評估報告完成，全文在這裡：\n\nMEDIA:/home/ubuntu/.hermes/reports/apify-factory-feasibility-2026-12-11.md\n\n## 先說結論\n\n**技術可行（8/10），但商業與安全上不建議直接全自動（綜合 4/10）。** 建議先做 2–4 週的「把關模式」單一 Actor PoC。", "timestamp": now_secs() - 60.0}),
+    ]);
+    vec![
+        Update::Phase(Phase::Online),
+        Update::Connection { url: "http://hermes.local:9120".into(), user: "admin".into(), version: "1.0.3".into() },
+        agents(),
+        Update::Sessions(sessions()),
+        models(),
+        Update::Session(SessionView {
+            id: "s-files".into(),
+            title: "評估本機部署全自動方案可行性".into(),
+            model: "glm-5.3-flash".into(),
+            workspace: "workspace".into(),
+            reasoning: "medium".into(),
+            ..Default::default()
+        }),
+        Update::Items(t.items),
+        Update::Prompt(None),
+    ]
+}
+
+/// The report a preview shows in the demo.
+pub const PREVIEW_REPORT: &str = "# Apify 全自動方案可行性評估\n\n## 先說結論\n\n**技術可行（8/10），但商業與安全上不建議直接全自動（綜合 4/10）。**\n\n| 面向 | 分數 | 說明 |\n|:---|---:|:---|\n| 技術 | 8 | ARM64 主機、Node 與 Chromium 都可用 |\n| 商業 | 3 | 尚未驗證有人付費 |\n| 安全 | 4 | 自動上架需要收款與身分資料 |\n\n## 建議\n\n1. 先做 2–4 週的把關模式\n2. 單一 Actor PoC\n3. 有付費證據再逐步開啟自動化\n";
+
 /// A running turn with its task list and a prompt waiting behind it.
 pub fn busy() -> Vec<Update> {
     let todo =

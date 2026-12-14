@@ -88,6 +88,12 @@ pub enum Command {
     Archive {
         id: String,
     },
+    /// Read a file on the gateway's machine (one a reply handed over, one a message carried):
+    /// to show it (`download` false) or to save it on the device.
+    FetchFile {
+        path: String,
+        download: bool,
+    },
     Interrupt,
     Approve {
         choice: String,
@@ -194,6 +200,14 @@ pub enum Update {
     Queue(Vec<Queued>),
     /// What the open conversation has used (none: not known yet).
     Usage(Option<Usage>),
+    /// A file asked for with [`Command::FetchFile`].
+    File {
+        path: String,
+        name: String,
+        mime: String,
+        bytes: Vec<u8>,
+        download: bool,
+    },
     /// The open conversation's turn ended: what to say if the person is not looking.
     TurnFinished {
         title: String,
@@ -228,6 +242,11 @@ enum Internal {
     AuthExpired(u64, String),
     HandshakeTimeout(u64),
     Reconnect(u64),
+    Fetched {
+        path: String,
+        download: bool,
+        result: Result<(String, Vec<u8>), String>,
+    },
     Rest {
         /// A conversation that left the list, and whether it was deleted (else archived).
         deleted: Option<(String, bool)>,
@@ -977,7 +996,7 @@ impl Actor {
                 let last = self.transcript.items.iter().rposition(|i| i.kind == ItemKind::User);
                 match last {
                     Some(index) => {
-                        let text = self.transcript.items[index].text.clone();
+                        let text = self.transcript.items[index].as_sent();
                         self.edit_message(index, text);
                     }
                     None => self.toast("Nothing to retry yet"),
@@ -1025,6 +1044,7 @@ impl Actor {
             Command::Pin { id, pinned } => self.spawn_rest(RestOp::Flag { id, key: "pinned", value: pinned }),
             Command::Archive { id } => self.spawn_rest(RestOp::Flag { id, key: "archived", value: true }),
             Command::SteerQueued(admission_id) => self.steer_queued(admission_id),
+            Command::FetchFile { path, download } => self.fetch_file(path, download),
             Command::CancelQueued { admission_id, edit } => self.cancel_queued(admission_id, edit),
             Command::Delete { id } => self.spawn_rest(RestOp::Delete { id }),
             Command::LoadModels => self.request_models(),
@@ -1077,6 +1097,16 @@ impl Actor {
             };
             let result = rest_mutation(&http, saved, op, profile, &tx, gen).await;
             let _ = tx.send(Msg::Int(Internal::Rest { deleted, result }));
+        });
+    }
+
+    fn fetch_file(&mut self, path: String, download: bool) {
+        let Some(saved) = self.store.connection().cloned() else { return };
+        let profile = self.profile_for(self.cur.as_ref());
+        let (http, tx, gen) = (self.http.clone(), self.tx.clone(), self.gen);
+        tokio::spawn(async move {
+            let result = fetch_remote_file(&http, saved, &path, profile, &tx, gen).await;
+            let _ = tx.send(Msg::Int(Internal::Fetched { path, download, result }));
         });
     }
 
@@ -1567,6 +1597,13 @@ impl Actor {
                     self.proceed();
                 }
             }
+            Internal::Fetched { path, download, result } => match result {
+                Ok((mime, bytes)) => {
+                    let name = crate::model::file_name(&path);
+                    self.emit(Update::File { path, name, mime, bytes, download });
+                }
+                Err(message) => self.toast(message),
+            },
             Internal::Rest { deleted, result } => match result {
                 Ok(()) => {
                     if let Some((id, gone)) = deleted {
@@ -2317,6 +2354,51 @@ async fn list_all_profiles(
         .map(|m| m.iter().filter_map(|(k, n)| n.as_i64().map(|n| (k.clone(), n))).collect())
         .unwrap_or_default();
     Ok((parse_session_rows(&v), totals))
+}
+
+/// The most a file read for the phone may weigh.
+const FETCH_MAX: usize = 32 * 1024 * 1024;
+
+/// `GET /api/files/download`: a file on the gateway's machine, with its type.
+async fn fetch_remote_file(
+    http: &reqwest::Client,
+    mut saved: Saved,
+    path: &str,
+    profile: Option<String>,
+    tx: &UnboundedSender<Msg>,
+    gen: u64,
+) -> Result<(String, Vec<u8>), String> {
+    ensure_fresh(http, &mut saved, tx, gen, false).await.map_err(|e| e.message().to_string())?;
+    let path = path.strip_prefix("file://").unwrap_or(path);
+    let mut url = format!("{}/api/files/download?path={}", saved.url, encode_component(path));
+    if let Some(profile) = &profile {
+        url.push_str(&format!("&profile={}", encode_component(profile)));
+    }
+    let mut request = http.get(url);
+    match saved.bearer() {
+        Some(bearer) if saved.mode == AuthMode::Token => request = request.bearer_auth(bearer).header("X-Hermes-Session-Token", bearer),
+        Some(bearer) => request = request.bearer_auth(bearer),
+        None => {}
+    }
+    let resp = request.send().await.map_err(|e| format!("Could not reach the gateway: {e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        let detail = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| v.get("detail").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| status.to_string());
+        return Err(format!("Could not open the file: {detail}"));
+    }
+    if resp.content_length().is_some_and(|n| n as usize > FETCH_MAX) {
+        return Err("The file is too large to open on the phone".into());
+    }
+    let mime = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").to_string();
+    let bytes = resp.bytes().await.map_err(|e| format!("The download broke off: {e}"))?;
+    if bytes.len() > FETCH_MAX {
+        return Err("The file is too large to open on the phone".into());
+    }
+    Ok((mime.split(';').next().unwrap_or("").trim().to_string(), bytes.to_vec()))
 }
 
 async fn rest_mutation(

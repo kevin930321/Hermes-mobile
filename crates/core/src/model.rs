@@ -43,9 +43,29 @@ pub struct Item {
     pub timestamp: f64,
     /// The stored row a person's message is (rewinds address it); none until it is reloaded.
     pub row_id: Option<i64>,
+    /// What came with a person's message, as `kind:value` refs (`file:/home/…/a.md`,
+    /// `image:photo.jpg`): shown as chips under the bubble, not as text.
+    pub attachments: Vec<String>,
 }
 
 impl Item {
+    /// A person's message as it would be sent again: its file refs on their own lines first.
+    pub fn as_sent(&self) -> String {
+        let mut lines: Vec<String> = self
+            .attachments
+            .iter()
+            .filter(|r| !r.starts_with("image:"))
+            .map(|r| if r.contains(char::is_whitespace) { format!("@{}", r.replacen(':', ":`", 1) + "`") } else { format!("@{r}") })
+            .collect();
+        if !self.text.is_empty() {
+            if !lines.is_empty() {
+                lines.push(String::new());
+            }
+            lines.push(self.text.clone());
+        }
+        lines.join("\n")
+    }
+
     fn new(id: u64, kind: ItemKind, text: impl Into<String>) -> Self {
         Item {
             id,
@@ -59,6 +79,7 @@ impl Item {
             duration: None,
             timestamp: crate::util::now_secs(),
             row_id: None,
+            attachments: Vec::new(),
         }
     }
 }
@@ -88,6 +109,212 @@ pub struct Transcript {
     turn_has_text: bool,
     /// Stored rows that were not loaded because the conversation is longer than the window.
     pub omitted: usize,
+}
+
+const REF_KINDS: [&str; 6] = ["file", "folder", "url", "image", "tool", "terminal"];
+
+/// A `@kind:value` reference at the start of `text`: `(kind:value, bytes used)`. The value is
+/// quoted (`"…"`, `'…'`, `` `…` ``) or runs to the next space.
+fn reference_at(text: &str) -> Option<(String, usize)> {
+    let rest = text.strip_prefix('@')?;
+    let (kind, value) = rest.split_once(':')?;
+    if !REF_KINDS.contains(&kind) {
+        return None;
+    }
+    let head = value.chars().next()?;
+    let (inner, used) = if matches!(head, '"' | '\'' | '`') {
+        let end = value[1..].find(|c: char| c == head || c == '\n')?;
+        if value[1..].as_bytes().get(end) != Some(&(head as u8)) {
+            return None;
+        }
+        (&value[1..1 + end], end + 2)
+    } else {
+        let end = value.find(char::is_whitespace).unwrap_or(value.len());
+        (&value[..end], end)
+    };
+    if inner.is_empty() {
+        return None;
+    }
+    Some((format!("{kind}:{inner}"), 1 + kind.len() + 1 + used))
+}
+
+/// Every `@kind:value` reference in `text`, in order, each once.
+fn references_in(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (at, _) in text.match_indices('@') {
+        if let Some((r, _)) = reference_at(&text[at..]) {
+            if !found.contains(&r) {
+                found.push(r);
+            }
+        }
+    }
+    found
+}
+
+/// A person's stored message as its bubble shows it: the words they wrote, and the files that
+/// came with it. Drops the `--- Attached Context ---` dump (the file contents the agent was
+/// given) and `--- Context Warnings ---`, and lifts the leading `@file:` lines, `MEDIA:` lines,
+/// the `[Image attached: …]` suffix and this app's own `[image: name]` lines into refs.
+pub fn split_user_text(raw: &str) -> (String, Vec<String>) {
+    let mut refs: Vec<String> = Vec::new();
+    let mut text = raw.replace("\r\n", "\n");
+    let marker_at = |text: &str, marker: &str| -> Option<usize> {
+        if text.starts_with(marker) {
+            return Some(0);
+        }
+        text.find(&format!("\n{marker}")).map(|i| i + 1)
+    };
+    if let Some(at) = marker_at(&text, "--- Context Warnings ---") {
+        text.truncate(at);
+    }
+    if let Some(at) = marker_at(&text, "--- Attached Context ---") {
+        let attached = text[at..].to_string();
+        text.truncate(at);
+        for r in references_in(&attached) {
+            let token = format!("@{r}");
+            if !text.contains(&token) && !refs.contains(&r) {
+                refs.push(r);
+            }
+        }
+    }
+    let mut kept: Vec<&str> = Vec::new();
+    let mut leading = true;
+    let mut fenced = false;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            fenced = !fenced;
+        }
+        if !fenced {
+            // A line that is only a reference, at the top: a chip.
+            if leading {
+                if let Some((r, used)) = reference_at(trimmed) {
+                    if used == trimmed.len() {
+                        if !refs.contains(&r) {
+                            refs.push(r);
+                        }
+                        continue;
+                    }
+                }
+            }
+            if let Some(path) = trimmed.strip_prefix("MEDIA:").map(|p| p.trim().trim_matches(|c| c == '`' || c == '"' || c == '\'')) {
+                if path.starts_with('/') || path.starts_with("~/") {
+                    let r = format!("file:{path}");
+                    if !refs.contains(&r) {
+                        refs.push(r);
+                    }
+                    continue;
+                }
+            }
+            let lifted = trimmed
+                .strip_prefix("[Image attached: ")
+                .or_else(|| trimmed.strip_prefix("[Image attached at: "))
+                .map(|r| ("file", r))
+                .or_else(|| trimmed.strip_prefix("[image: ").map(|r| ("image", r)));
+            if let Some((kind, rest)) = lifted.and_then(|(k, r)| r.strip_suffix(']').map(|r| (k, r))) {
+                refs.push(format!("{kind}:{rest}"));
+                continue;
+            }
+            if trimmed == "[screenshot]" {
+                continue;
+            }
+        }
+        if leading && trimmed.is_empty() {
+            continue;
+        }
+        leading = false;
+        kept.push(line);
+    }
+    (kept.join("\n").trim().to_string(), refs)
+}
+
+/// A piece of a reply: its text, or a file it hands over (`MEDIA:/path` on a line of its own).
+#[derive(Debug, Clone, PartialEq)]
+pub enum MediaPart {
+    Text(String),
+    File(String),
+}
+
+/// A reply cut at its `MEDIA:` lines, each file where the reply placed it. An inline
+/// `MEDIA:/path` in a sentence keeps its place as the file's name (and is still listed).
+pub fn media_parts(text: &str) -> Vec<MediaPart> {
+    let mut parts: Vec<MediaPart> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut inline: Vec<String> = Vec::new();
+    let mut fenced = false;
+    let clean = |v: &str| v.trim().trim_matches(|c| c == '`' || c == '"' || c == '\'').trim_end_matches(|c: char| ".,;:!?)".contains(c)).to_string();
+    let plausible = |p: &str| (p.starts_with('/') || p.starts_with("~/") || p.starts_with("file:")) && p.len() > 1;
+    let flush = |lines: &mut Vec<String>, parts: &mut Vec<MediaPart>| {
+        let text = lines.join("\n");
+        if !text.trim().is_empty() {
+            parts.push(MediaPart::Text(text.trim_end().to_string()));
+        }
+        lines.clear();
+    };
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            fenced = !fenced;
+        }
+        if fenced {
+            lines.push(line.to_string());
+            continue;
+        }
+        let bare = trimmed.trim_matches(|c| c == '`' || c == '"' || c == '\'');
+        if let Some(path) = bare.strip_prefix("MEDIA:").map(clean).filter(|p| plausible(p)) {
+            flush(&mut lines, &mut parts);
+            parts.push(MediaPart::File(path));
+            continue;
+        }
+        if line.contains("MEDIA:") {
+            let mut rebuilt = String::new();
+            let mut rest = line;
+            while let Some(at) = rest.find("MEDIA:") {
+                rebuilt.push_str(rest[..at].trim_end_matches('`'));
+                let after = &rest[at + 6..];
+                let end = after.find(|c: char| c.is_whitespace()).unwrap_or(after.len());
+                let path = clean(&after[..end]);
+                if plausible(&path) {
+                    rebuilt.push_str(&format!("`{}`", file_name(&path)));
+                    inline.push(path);
+                } else {
+                    rebuilt.push_str(&rest[at..at + 6 + end]);
+                }
+                rest = &after[end..];
+            }
+            rebuilt.push_str(rest);
+            lines.push(rebuilt);
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    flush(&mut lines, &mut parts);
+    for path in inline {
+        if !parts.iter().any(|p| *p == MediaPart::File(path.clone())) {
+            parts.push(MediaPart::File(path));
+        }
+    }
+    parts
+}
+
+/// A reply's text without its `MEDIA:` lines, and the files they named.
+pub fn split_media(text: &str) -> (String, Vec<String>) {
+    let mut texts = Vec::new();
+    let mut files = Vec::new();
+    for part in media_parts(text) {
+        match part {
+            MediaPart::Text(t) => texts.push(t),
+            MediaPart::File(f) if !files.contains(&f) => files.push(f),
+            MediaPart::File(_) => {}
+        }
+    }
+    (texts.join("\n\n"), files)
+}
+
+/// The last part of a path, as a file card names it.
+pub fn file_name(path: &str) -> String {
+    let path = path.strip_prefix("file://").unwrap_or(path).trim_end_matches('/');
+    path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
 fn s<'a>(v: &'a Value, key: &str) -> &'a str {
@@ -198,7 +425,13 @@ impl Transcript {
 
     fn push(&mut self, kind: ItemKind, text: impl Into<String>) -> usize {
         self.next_id += 1;
-        self.items.push(Item::new(self.next_id, kind, text));
+        let mut item = Item::new(self.next_id, kind, text);
+        if kind == ItemKind::User {
+            let (shown, attachments) = split_user_text(&item.text);
+            item.text = shown;
+            item.attachments = attachments;
+        }
+        self.items.push(item);
         self.items.len() - 1
     }
 
@@ -301,6 +534,10 @@ impl Transcript {
                         }
                     } else if !text.trim().is_empty() {
                         let idx = self.push(ItemKind::User, text);
+                        if self.items[idx].text.is_empty() && self.items[idx].attachments.is_empty() {
+                            self.items.pop();
+                            return;
+                        }
                         self.items[idx].row_id = row.get("row_id").and_then(Value::as_i64);
                     }
                 }
@@ -646,6 +883,36 @@ mod tests {
         assert_eq!(t.items[1].text, "Hello");
         assert!(!t.items[1].streaming);
         assert_eq!(kinds(&t), vec![ItemKind::User, ItemKind::Assistant]);
+    }
+
+    #[test]
+    fn attached_context_is_not_shown_in_the_bubble() {
+        let raw = "@file:/home/u/.hermes/attachments/web-1-Apify.md\n\n幫我評估可行性\n\n--- Attached Context ---\n\n📄 @file:/home/u/.hermes/attachments/web-1-Apify.md (15110 tokens)\n```markdown\n# Title\n| a | b |\n```\n";
+        let (text, refs) = split_user_text(raw);
+        assert_eq!(text, "幫我評估可行性");
+        assert_eq!(refs, vec!["file:/home/u/.hermes/attachments/web-1-Apify.md".to_string()]);
+
+        let (text, refs) = split_user_text("[image: a.jpg]\n[image: b.png]\nWhat is this?");
+        assert_eq!(text, "What is this?");
+        assert_eq!(refs, vec!["image:a.jpg".to_string(), "image:b.png".to_string()]);
+
+        let (text, refs) = split_user_text("read @file:src/main.rs please\n\n--- Attached Context ---\n@file:src/main.rs\nfn main() {}");
+        assert_eq!(text, "read @file:src/main.rs please");
+        assert!(refs.is_empty());
+
+        let (text, refs) = split_user_text("Look\n\n[Image attached: /tmp/x.png]\n[screenshot]");
+        assert_eq!((text.as_str(), refs.len()), ("Look", 1));
+        assert_eq!(split_user_text("plain").0, "plain");
+    }
+
+    #[test]
+    fn media_lines_become_files() {
+        let (text, paths) = split_media("Report done:\n\nMEDIA:/home/u/out/report-2026.md\n\nAlso see MEDIA:/tmp/chart.png.\n```\nMEDIA:/not/this\n```");
+        assert_eq!(paths, vec!["/home/u/out/report-2026.md".to_string(), "/tmp/chart.png".to_string()]);
+        assert!(text.contains("Also see `chart.png`"));
+        assert!(text.contains("MEDIA:/not/this"));
+        assert!(!text.contains("report-2026"));
+        assert_eq!(file_name("/a/b/c.md"), "c.md");
     }
 
     #[test]

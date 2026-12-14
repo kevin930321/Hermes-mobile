@@ -135,6 +135,8 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         })
     });
     app.on_open_gallery(|| with_ui(|ui| ui.open_gallery()));
+    app.on_open_file(|path| with_ui(|ui| ui.open_file(&path)));
+    app.on_download_file(|path| with_ui(|ui| ui.download_file(&path)));
     app.on_steer_queued(|id| with_ui(|ui| ui.steer_queued(&id)));
     app.on_cancel_queued(|id| with_ui(|ui| ui.cancel_queued(&id, false)));
     app.on_edit_queued(|id| with_ui(|ui| ui.cancel_queued(&id, true)));
@@ -264,7 +266,8 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         "new" => demo::new_chat(),
         "approval" => demo::approval(),
         "running" => demo::conversation(true),
-        "tasks" | "usage" => demo::busy(),
+        "tasks" => demo::busy(),
+        "files" | "preview" => demo::files(),
         _ => demo::conversation(false),
     };
     with_ui(|ui| {
@@ -308,7 +311,17 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         "effort" => app.set_overlay(8),
         "tasks" => app.set_todos_open(true),
-        "usage" => app.set_overlay(9),
+        "preview" => with_ui(|ui| {
+            let path = "/home/ubuntu/.hermes/reports/apify-factory-feasibility-2026-12-11.md";
+            ui.open_file(path);
+            ui.apply(Update::File {
+                path: path.into(),
+                name: "apify-factory-feasibility-2026-12-11.md".into(),
+                mime: "text/markdown".into(),
+                bytes: demo::PREVIEW_REPORT.as_bytes().to_vec(),
+                download: false,
+            });
+        }),
         "light" => window.global::<Theme>().set_dark(false),
         "zh" => {
             window.global::<Tr>().set_zh(true);
