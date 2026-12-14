@@ -483,21 +483,25 @@ export component AppWindow inherits Window {
 
                         // A question from the agent sits on the composer's shoulder.
                         if App.prompt-kind != 0: VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            padding-bottom: 8px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-bottom: 4px;
                             Rectangle {
-                                border-radius: 8px;
+                                border-radius: 12px;
                                 border-width: 1px;
-                                border-color: Theme.ink-14;
-                                background: Theme.elevated;
+                                border-color: Theme.composer-rim;
+                                background: Theme.composer;
+                                drop-shadow-blur: 2px;
+                                drop-shadow-offset-y: 1px;
+                                drop-shadow-color: #0000000a;
                                 VerticalLayout {
                                     padding: 14px;
                                     spacing: 10px;
-                                    Caption {
+                                    Text {
                                         text: App.prompt-kind == 1 ? Tr.approval : Tr.question;
-                                        color: Theme.brand-ink;
-                                        horizontal-alignment: left;
+                                        color: Theme.text-3;
+                                        font-size: 12px;
+                                        font-weight: 600;
                                     }
                                     if App.prompt-title != "": Text {
                                         text: App.prompt-title;
@@ -554,8 +558,8 @@ export component AppWindow inherits Window {
 
                         // The agent's task list: one line folded, every task open.
                         if App.todos.length > 0: VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: 16px;
+                            padding-right: 16px;
                             padding-bottom: 6px;
                             Rectangle {
                                 border-radius: 8px;
@@ -666,8 +670,8 @@ export component AppWindow inherits Window {
 
                         // Prompts waiting behind the running turn: steer one in, edit it, or take it back.
                         for q in App.queue: VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: 16px;
+                            padding-right: 16px;
                             padding-bottom: 6px;
                             Rectangle {
                                 border-radius: 8px;
@@ -747,8 +751,8 @@ export component AppWindow inherits Window {
 
                         // Suggestions for a `/` command being typed.
                         if App.completions.length > 0: VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: 16px;
+                            padding-right: 16px;
                             padding-bottom: 6px;
                             Rectangle {
                                 border-radius: 8px;

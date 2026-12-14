@@ -205,11 +205,9 @@ export component AgentCard inherits Rectangle {
     }
 }
 
-// A mono caption: section labels, ages, statuses.
+// A quiet 12px caption: section labels, ages, statuses.
 export component Caption inherits Text {
-    font-family: Theme.mono;
     font-size: 12px;
-    letter-spacing: 0.7px;
     color: Theme.text-4;
     vertical-alignment: center;
 }
@@ -311,6 +309,8 @@ component CodeBox inherits Rectangle {
             font-size: 11.2px * Theme.chat-scale;
             color: Theme.text;
             wrap: word-wrap;
+            // The webapp's 1.625 line height on JetBrains Mono's natural 1.32.
+            line-height-factor: 1.23;
         }
     }
     if root.copyable: Rectangle {
@@ -430,6 +430,7 @@ component Disclosure inherits Rectangle {
             color: Theme.text-3;
             font-size: 13px * Theme.chat-scale;
             wrap: word-wrap;
+            line-height-factor: 1.135;
         }
         if root.open && root.body != "" && !root.prose: CodeBox {
             code: root.body;
@@ -592,6 +593,8 @@ export component TranscriptRow inherits Rectangle {
                         text: root.line.text;
                         color: Theme.text;
                         font-size: Theme.chat-size;
+                        // 1.6 as the webapp's chat text, on HM Sans' natural 1.41.
+                        line-height-factor: 1.135;
                         wrap: root.line.open || root.line.level == 0 ? word-wrap : no-wrap;
                         overflow: elide;
                     }
