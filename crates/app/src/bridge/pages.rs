@@ -530,6 +530,8 @@ impl Ui {
             skill("apify-actor", "Scaffold, test and deploy an Apify Actor from a short brief.", "automation", false, "hub"),
             skill("daily-brief", "Summarise inbox, calendar and news into a morning brief.", "productivity", true, "agent"),
             skill("web-research", "Search, read and cite sources for a research question.", "research", true, "bundled"),
+            skill("image-generation-api", "Generate, edit (with up to 10 reference images), inpaint, outpaint, cut out, or upscale artistic image assets. Use for artwork such as illustrations or photographic-style images, not for visuals that can be generated programmatically.", "media-generation", true, "agent"),
+            skill("video-generation-api", "Generate short video clips with synchronized audio (speech, sound effects, music) using the self-hosted API.", "media-generation", true, "agent"),
         ];
         self.skills_list.sort_by(|a, b| a.category.cmp(&b.category).then(a.name.cmp(&b.name)));
         self.filter_skills();

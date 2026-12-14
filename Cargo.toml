@@ -17,3 +17,8 @@ codegen-units = 16
 # Faster CI: the UI crate's dependencies are large, keep them optimized even in dev builds.
 [profile.dev.package."*"]
 opt-level = 1
+
+# Slint's core with the Hermes Webapp's inline-code chip (JetBrains Mono at 0.9em on a faint
+# fill, no rim); see vendor/i-slint-core/HERMES-PATCH.md.
+[patch.crates-io]
+i-slint-core = { path = "vendor/i-slint-core" }
