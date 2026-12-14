@@ -452,7 +452,7 @@ impl Ui {
 
     /// Ask once, the first time the app is online, whether it may post notifications.
     pub fn online(&mut self) {
-        if !self.asked_notifications {
+        if !self.asked_notifications && self.engine.is_some() {
             self.asked_notifications = true;
             platform::ask_for_notifications();
         }
