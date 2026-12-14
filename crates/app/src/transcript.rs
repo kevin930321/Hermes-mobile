@@ -149,7 +149,7 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
     };
     let mut rows = match item.kind {
         // 30px between turns (`--portal-conversation-turn-gap`).
-        ItemKind::User => vec![Row { text: item.text.as_str().into(), ..row(0, lead(30, 30)) }],
+        ItemKind::User => vec![Row { text: item.text.as_str().into(), key: item_key(item).into(), ..row(0, lead(30, 30)) }],
         ItemKind::Assistant => {
             let mut rows = Vec::new();
             let mut previous_list = false;
@@ -296,6 +296,23 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         }
     };
 
+    // Under a turn's finished reply: copy, and on the last turn, retry.
+    let actions = |out: &mut Rendered, from: usize, end: usize| {
+        if ctx.running && end == n {
+            return;
+        }
+        let Some(k) = (from..end).rev().find(|&k| items[k].kind == ItemKind::Assistant) else {
+            return;
+        };
+        if items[k].streaming || items[k].text.trim().is_empty() {
+            return;
+        }
+        let key = item_key(&items[k]);
+        let level = i32::from(end == n);
+        out.stamps.push(stamp((&key, revs[k], "actions", level)));
+        out.rows.push(Row { key: key.as_str().into(), level, ..row(13, 4) });
+    };
+
     let mut start = 0;
     while start < n {
         // A turn: a prompt and everything until the next one.
@@ -308,6 +325,7 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
             for k in start..end {
                 push_item(&mut out, cache, k, false);
             }
+            actions(&mut out, start, end);
             start = end;
             continue;
         };
@@ -397,6 +415,7 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         for k in hi + 1..end {
             push_item(&mut out, cache, k, false);
         }
+        actions(&mut out, hi + 1, end);
         start = end;
     }
     out
@@ -432,8 +451,10 @@ mod tests {
         turn_with_tools(&mut t, true);
         let closed = draw(&t, &HashSet::new(), false);
         let kinds: Vec<i32> = closed.rows.iter().map(|r| r.kind).collect();
-        // prompt · folded work · the answer's paragraph and table
-        assert_eq!(kinds, vec![0, 12, 1, 11]);
+        // prompt · folded work · the answer's paragraph and table · copy/retry
+        assert_eq!(kinds, vec![0, 12, 1, 11, 13]);
+        assert_eq!(closed.rows[4].level, 1);
+        assert!(closed.rows[0].key.starts_with("i:"));
         assert_eq!(closed.rows[1].extra, "1 tool");
         assert_eq!(closed.rows[1].level, 1);
         assert!(!closed.rows[1].open);
@@ -443,7 +464,7 @@ mod tests {
         let open = draw(&t, &HashSet::from([key]), false);
         let kinds: Vec<(i32, bool)> = open.rows.iter().map(|r| (r.kind, r.nested)).collect();
         // thinking, the commentary and the tool call appear inside the group
-        assert_eq!(kinds, vec![(0, false), (12, false), (8, true), (1, true), (7, true), (1, false), (11, false)]);
+        assert_eq!(kinds, vec![(0, false), (12, false), (8, true), (1, true), (7, true), (1, false), (11, false), (13, false)]);
         assert_eq!(open.rows[2].aux, "Thought");
     }
 

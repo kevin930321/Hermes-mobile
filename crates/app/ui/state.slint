@@ -65,6 +65,30 @@ export struct AgentEntry {
     avatar: image,
 }
 
+export struct GalleryEntry {
+    id: string,
+    thumb: image,
+    has-thumb: bool,
+    selected: bool,
+}
+
+export struct AttachmentEntry {
+    id: string,
+    thumb: image,
+    has-thumb: bool,
+}
+
+export struct CompletionEntry {
+    display: string,
+    meta: string,
+}
+
+export struct EffortEntry {
+    id: string,
+    label: string,
+    current: bool,
+}
+
 export struct ModelEntry {
     header: bool,
     label: string,
@@ -141,6 +165,22 @@ export global App {
     in property <string> agent-label: "Hermes";
     in property <bool> agent-has-avatar: false;
     in property <image> agent-avatar;
+
+    // ---- the photo picker and what is attached ----
+    // 0 loading · 1 ready · 2 needs the person's permission · 3 unavailable
+    in property <int> gallery-state: 0;
+    in property <string> gallery-message;
+    in property <[GalleryEntry]> gallery;
+    in property <[AttachmentEntry]> attachments;
+
+    // ---- composing ----
+    in property <[CompletionEntry]> completions;
+    in property <[EffortEntry]> efforts;
+    in property <string> reasoning-label;
+    // Editing an earlier message: sending replaces it and runs from there.
+    in-out property <bool> editing: false;
+    // The message a long-press opened the menu for.
+    in-out property <string> menu-key;
     in-out property <string> draft;
     in-out property <string> query;
     in-out property <bool> at-bottom: true;
@@ -190,4 +230,16 @@ export global App {
     callback open-link(string);
     callback toggle(string);
     callback select-agent(string);
+    callback open-gallery();
+    callback ask-photos();
+    callback toggle-photo(string);
+    callback remove-attachment(string);
+    callback copy-item(string);
+    callback retry();
+    callback begin-edit(string);
+    callback cancel-edit();
+    callback send-edit(string);
+    callback draft-edited(string);
+    callback pick-completion(int);
+    callback pick-effort(string);
 }

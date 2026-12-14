@@ -5,7 +5,7 @@
 // scrim; page insets collapse to 16px; a dialog is the whole window.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry } from "state.slint";
+import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry } from "state.slint";
 import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar } from "widgets.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
@@ -16,7 +16,7 @@ import "../assets/fonts/Oswald-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Bold.ttf";
 
-export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry }
+export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry }
 
 // The wordmark block: Oswald Light for the name, a mono caption under it.
 component Wordmark inherits VerticalLayout {
@@ -195,6 +195,15 @@ export component AppWindow inherits Window {
     public function release-focus() {
         keys.focus();
     }
+
+    // Copy through the platform clipboard Slint already drives (a field nobody sees).
+    public function copy-text(text: string) {
+        clip.text = text;
+        clip.select-all();
+        clip.copy();
+        clip.clear-selection();
+    }
+
 
     keys := FocusScope {
         key-pressed(event) => {
@@ -502,6 +511,90 @@ export component AppWindow inherits Window {
                             }
                         }
 
+                        // Suggestions for a `/` command being typed.
+                        if App.completions.length > 0: VerticalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-bottom: 6px;
+                            Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.ink-14;
+                                background: Theme.floating;
+                                clip: true;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    for c[index] in App.completions: Rectangle {
+                                        height: Theme.touch;
+                                        border-radius: 6px;
+                                        background: c-touch.pressed ? Theme.ink-7 : transparent;
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: 10px;
+                                            Text {
+                                                text: c.display;
+                                                font-family: Theme.mono;
+                                                font-size: 13px;
+                                                color: Theme.text;
+                                                vertical-alignment: center;
+                                            }
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: c.meta;
+                                                font-size: 12px;
+                                                color: Theme.text-4;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+                                        c-touch := TouchArea {
+                                            clicked => {
+                                                App.pick-completion(index);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Editing an earlier message.
+                        if App.editing: HorizontalLayout {
+                            padding-left: 18px;
+                            padding-right: 12px;
+                            padding-bottom: 4px;
+                            height: 32px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon {
+                                    source: @image-url("../assets/icons/pencil.svg");
+                                    size: 13px;
+                                    tint: Theme.brand-ink;
+                                }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: Tr.editing-message;
+                                color: Theme.brand-ink;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                width: cancel-edit.preferred-width + 16px;
+                                cancel-edit := Text {
+                                    text: Tr.cancel;
+                                    color: Theme.text-3;
+                                    font-size: 13px;
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        App.cancel-edit();
+                                    }
+                                }
+                            }
+                        }
+
                         // The composer card: model row, editor, actions, and the spectrum edge.
                         VerticalLayout {
                             padding-left: 10px;
@@ -567,6 +660,80 @@ export component AppWindow inherits Window {
                                                 }
                                             }
                                         }
+                                        if App.efforts.length > 0: Rectangle {
+                                            width: effort-row.preferred-width + 10px;
+                                            effort-row := HorizontalLayout {
+                                                x: 10px;
+                                                spacing: 4px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Icon {
+                                                        source: @image-url("../assets/icons/brain.svg");
+                                                        size: 14px;
+                                                        tint: Theme.text-4;
+                                                    }
+                                                }
+                                                Text {
+                                                    text: App.reasoning-label;
+                                                    color: Theme.text-3;
+                                                    font-size: 13px;
+                                                    vertical-alignment: center;
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Icon {
+                                                        source: @image-url("../assets/icons/chevron-down.svg");
+                                                        size: 14px;
+                                                        tint: Theme.text-4;
+                                                    }
+                                                }
+                                            }
+                                            TouchArea {
+                                                clicked => {
+                                                    keys.focus();
+                                                    App.overlay = 8;
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // What goes with the message.
+                                    if App.attachments.length > 0: HorizontalLayout {
+                                        alignment: start;
+                                        spacing: 8px;
+                                        for a in App.attachments: Rectangle {
+                                            width: 56px;
+                                            height: 56px;
+                                            border-radius: 6px;
+                                            border-width: 1px;
+                                            border-color: Theme.ink-14;
+                                            background: Theme.ink-5;
+                                            clip: true;
+                                            if a.has-thumb: Image {
+                                                width: 56px;
+                                                height: 56px;
+                                                source: a.thumb;
+                                                image-fit: cover;
+                                            }
+                                            Rectangle {
+                                                x: parent.width - 22px;
+                                                y: 2px;
+                                                width: 20px;
+                                                height: 20px;
+                                                border-radius: 10px;
+                                                background: #000000a0;
+                                                Icon {
+                                                    source: @image-url("../assets/icons/x.svg");
+                                                    size: 12px;
+                                                    tint: #ffffff;
+                                                }
+                                                TouchArea {
+                                                    clicked => {
+                                                        App.remove-attachment(a.id);
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
 
                                     Rectangle {
@@ -595,6 +762,9 @@ export component AppWindow inherits Window {
                                                 height: editor.content-height;
                                                 text <=> App.draft;
                                                 single-line: false;
+                                                edited => {
+                                                    App.draft-edited(self.text);
+                                                }
                                                 wrap: word-wrap;
                                                 font-size: 16px;
                                                 color: Theme.text;
@@ -614,6 +784,22 @@ export component AppWindow inherits Window {
                                     HorizontalLayout {
                                         height: 40px;
                                         spacing: 4px;
+                                        Rectangle {
+                                            width: 40px;
+                                            border-radius: 3px;
+                                            background: plus-touch.pressed ? Theme.ink-7 : transparent;
+                                            Icon {
+                                                source: @image-url("../assets/icons/plus.svg");
+                                                size: 18px;
+                                                tint: Theme.text-2;
+                                            }
+                                            plus-touch := TouchArea {
+                                                clicked => {
+                                                    keys.focus();
+                                                    App.open-gallery();
+                                                }
+                                            }
+                                        }
                                         Rectangle {
                                             horizontal-stretch: 1;
                                         }
@@ -662,8 +848,8 @@ export component AppWindow inherits Window {
                                                 padding-right: 10px;
                                                 spacing: 6px;
                                                 Text {
-                                                    text: Tr.send;
-                                                    color: App.draft != "" ? Theme.text : Theme.text-chrome;
+                                                    text: App.editing ? Tr.save : Tr.send;
+                                                    color: App.draft != "" || App.attachments.length > 0 ? Theme.text : Theme.text-chrome;
                                                     font-size: 14px;
                                                     vertical-alignment: center;
                                                 }
@@ -672,13 +858,17 @@ export component AppWindow inherits Window {
                                                     Icon {
                                                         source: @image-url("../assets/icons/corner-down-left.svg");
                                                         size: 15px;
-                                                        tint: App.draft != "" ? Theme.text : Theme.text-chrome;
+                                                        tint: App.draft != "" || App.attachments.length > 0 ? Theme.text : Theme.text-chrome;
                                                     }
                                                 }
                                             }
                                             send-touch := TouchArea {
                                                 clicked => {
-                                                    if (App.draft != "") {
+                                                    if (App.editing && App.draft != "") {
+                                                        App.send-edit(App.draft);
+                                                        App.draft = "";
+                                                        editor.content-y = 0px;
+                                                    } else if (App.draft != "" || App.attachments.length > 0) {
                                                         App.send(App.draft);
                                                         App.draft = "";
                                                         editor.content-y = 0px;
@@ -1220,7 +1410,7 @@ export component AppWindow inherits Window {
         }
 
         // ---- floating layers: one scrim, then whichever sheet or dialog is open ----
-        if App.overlay >= 1 && App.overlay <= 4: Rectangle {
+        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8: Rectangle {
             background: Theme.scrim;
             TouchArea {
                 clicked => {
@@ -1310,6 +1500,220 @@ export component AppWindow inherits Window {
                         if App.models.length == 0: Caption {
                             height: 64px;
                             text: "…";
+                        }
+                    }
+                }
+            }
+        }
+
+        // What can be done with one message.
+        if App.overlay == 6: Rectangle {
+            x: 0px;
+            y: root.height - self.height;
+            width: root.width;
+            height: message-actions.preferred-height;
+            background: Theme.elevated;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.ink-10;
+            TouchArea { }
+            message-actions := VerticalLayout {
+                padding: 10px;
+                padding-bottom: root.bottom-safe + 12px;
+                spacing: 2px;
+                SheetAction {
+                    icon: @image-url("../assets/icons/copy.svg");
+                    label: Tr.copy;
+                    tapped => {
+                        App.copy-item(App.menu-key);
+                        App.overlay = 0;
+                    }
+                }
+                SheetAction {
+                    icon: @image-url("../assets/icons/pencil.svg");
+                    label: Tr.edit;
+                    tapped => {
+                        App.begin-edit(App.menu-key);
+                        App.overlay = 0;
+                        input.focus();
+                    }
+                }
+            }
+        }
+
+        // The reasoning level.
+        if App.overlay == 8: Rectangle {
+            x: 0px;
+            y: root.height - self.height;
+            width: root.width;
+            height: effort-list.preferred-height;
+            background: Theme.floating;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.ink-14;
+            TouchArea { }
+            effort-list := VerticalLayout {
+                padding: 8px;
+                padding-bottom: root.bottom-safe + 12px;
+                Text {
+                    height: 52px;
+                    text: "  " + Tr.reasoning;
+                    font-family: Theme.display;
+                    font-weight: 300;
+                    font-size: 24px;
+                    letter-spacing: -1px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                for e in App.efforts: Rectangle {
+                    height: Theme.touch;
+                    border-radius: 6px;
+                    background: e-touch.pressed ? Theme.ink-7 : e.current ? Theme.brand-selected : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: e.label;
+                            color: Theme.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                visible: e.current;
+                                source: @image-url("../assets/icons/check.svg");
+                                size: 16px;
+                                tint: Theme.brand-ink;
+                            }
+                        }
+                    }
+                    e-touch := TouchArea {
+                        clicked => {
+                            App.pick-effort(e.id);
+                            App.overlay = 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        // The photo picker: the device's newest photos, tap to pick.
+        if App.overlay == 7: picker := Rectangle {
+            background: Theme.stage-solid;
+            TouchArea { }
+            property <length> cell: (root.width - 4px) / 3;
+            VerticalLayout {
+                padding-top: root.top-inset;
+                padding-bottom: root.bottom-safe;
+                HorizontalLayout {
+                    height: 56px;
+                    padding-left: 6px;
+                    padding-right: 10px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 6px;
+                    Tile {
+                        icon: @image-url("../assets/icons/x.svg");
+                        tapped => {
+                            App.overlay = 0;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: Tr.photos;
+                        font-family: Theme.display;
+                        font-weight: 300;
+                        font-size: 30px;
+                        letter-spacing: -1px;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Btn {
+                        horizontal-stretch: 0;
+                        min-width: 96px;
+                        label: App.attachments.length > 0 ? Tr.attach + " (\{App.attachments.length})" : Tr.attach;
+                        enabled: App.attachments.length > 0;
+                        tapped => {
+                            App.overlay = 0;
+                        }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if App.gallery-state == 0: Caption {
+                        text: "…";
+                    }
+                    if App.gallery-state == 2: VerticalLayout {
+                        alignment: center;
+                        padding: 32px;
+                        spacing: 16px;
+                        Text {
+                            text: Tr.photos-why;
+                            color: Theme.text-2;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                        }
+                        Btn {
+                            label: Tr.allow-photos;
+                            tapped => {
+                                App.ask-photos();
+                            }
+                        }
+                    }
+                    if App.gallery-state == 3: Text {
+                        width: parent.width - 64px;
+                        text: App.gallery-message;
+                        color: Theme.text-3;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    if App.gallery-state == 1 && App.gallery.length == 0: Caption {
+                        text: Tr.no-photos;
+                    }
+                    if App.gallery-state == 1: Flickable {
+                        content-height: ceil(App.gallery.length / 3) * (picker.cell + 2px);
+                        for photo[index] in App.gallery: Rectangle {
+                            x: mod(index, 3) * (picker.cell + 2px);
+                            y: floor(index / 3) * (picker.cell + 2px);
+                            width: picker.cell;
+                            height: picker.cell;
+                            background: Theme.ink-5;
+                            clip: true;
+                            if photo.has-thumb: Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: photo.thumb;
+                                image-fit: cover;
+                            }
+                            if photo.selected: Rectangle {
+                                border-width: 3px;
+                                border-color: Theme.brand-ink;
+                                background: #0000f233;
+                            }
+                            if photo.selected: Rectangle {
+                                x: parent.width - 28px;
+                                y: 6px;
+                                width: 22px;
+                                height: 22px;
+                                border-radius: 11px;
+                                background: Theme.brand;
+                                Icon {
+                                    source: @image-url("../assets/icons/check.svg");
+                                    size: 13px;
+                                    tint: Theme.on-brand;
+                                }
+                            }
+                            TouchArea {
+                                clicked => {
+                                    App.toggle-photo(photo.id);
+                                }
+                            }
                         }
                     }
                 }
@@ -1576,6 +1980,16 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+
+        clip := TextInput {
+            x: -400px;
+            y: -400px;
+            width: 200px;
+            height: 20px;
+            opacity: 0;
+            read-only: true;
+            single-line: false;
         }
 
         // Toasts span the window above the composer.

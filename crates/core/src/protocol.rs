@@ -295,6 +295,8 @@ pub struct Snapshot {
     pub title: String,
     pub cwd: String,
     pub profile: String,
+    /// The reasoning level the session runs with (empty: the model's default).
+    pub reasoning: String,
     pub prompts: Vec<Prompt>,
     /// Text of the turn in flight that history does not hold yet (older gateways' `inflight`).
     pub inflight_user: String,
@@ -332,6 +334,7 @@ pub fn parse_snapshot(v: &Value) -> Snapshot {
         title: text(&info, "title"),
         cwd: text(&info, "cwd"),
         profile: text(&info, "profile_name"),
+        reasoning: text(&info, "reasoning_effort"),
         prompts,
         inflight_user: text(&inflight, "user"),
         inflight_assistant: text(&inflight, "assistant"),
@@ -345,6 +348,8 @@ pub struct ProviderModels {
     pub name: String,
     pub current: bool,
     pub models: Vec<String>,
+    /// Reasoning levels a model declares (`capabilities[model].reasoning_efforts`); absent: unknown.
+    pub efforts: std::collections::HashMap<String, Vec<String>>,
 }
 
 /// `(providers, current model, current provider)` from a `model.options` result. Providers
@@ -370,12 +375,79 @@ pub fn parse_model_options(v: &Value) -> (Vec<ProviderModels>, String, String) {
                     if name.is_empty() {
                         name = slug.clone();
                     }
-                    Some(ProviderModels { slug, name, current: p.get("is_current").and_then(Value::as_bool).unwrap_or(false), models })
+                    let efforts = p
+                        .get("capabilities")
+                        .and_then(Value::as_object)
+                        .map(|caps| {
+                            caps.iter()
+                                .filter_map(|(model, c)| {
+                                    let levels: Vec<String> =
+                                        c.get("reasoning_efforts")?.as_array()?.iter().filter_map(|l| l.as_str().map(str::to_string)).collect();
+                                    Some((model.clone(), levels))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    Some(ProviderModels { slug, name, current: p.get("is_current").and_then(Value::as_bool).unwrap_or(false), models, efforts })
                 })
                 .collect()
         })
         .unwrap_or_default();
     (providers, text(v, "model"), text(v, "provider"))
+}
+
+/// One `complete.slash` suggestion.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Completion {
+    /// What replaces the typed token.
+    pub text: String,
+    pub display: String,
+    pub meta: String,
+}
+
+/// `(suggestions, where in the typed text they replace from)`.
+pub fn parse_completions(v: &Value) -> (Vec<Completion>, usize) {
+    let items = v
+        .get("items")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|i| {
+                    let t = text(i, "text");
+                    if t.is_empty() {
+                        return None;
+                    }
+                    let mut display = text(i, "display");
+                    if display.is_empty() {
+                        display = t.clone();
+                    }
+                    Some(Completion { text: t, display, meta: text(i, "meta") })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let from = v.get("replace_from").and_then(Value::as_u64).unwrap_or(0) as usize;
+    (items, from)
+}
+
+/// How the composer names a reasoning level.
+pub fn effort_label(effort: &str) -> String {
+    match effort {
+        "" => "Auto".into(),
+        "none" | "false" | "disabled" => "Off".into(),
+        "minimal" => "Minimal".into(),
+        "low" => "Low".into(),
+        "medium" => "Med".into(),
+        "high" => "High".into(),
+        "xhigh" => "XHigh".into(),
+        "max" => "Max".into(),
+        "ultra" => "Ultra".into(),
+        other => {
+            let mut c = other.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        }
+    }
 }
 
 /// A model id as the composer shows it: the part after the vendor prefix.
@@ -500,6 +572,22 @@ mod tests {
         assert_eq!(snap.prompts.len(), 1);
         assert_eq!(snap.prompts[0].title, "List");
         assert_eq!(model_label(&snap.model), "claude-sonnet-4.5");
+    }
+
+    #[test]
+    fn completions_and_efforts() {
+        let (items, from) = parse_completions(
+            &json!({"items": [{"text": "/compress", "display": "/compress", "meta": "Shrink the context"}, {"text": ""}], "replace_from": 0}),
+        );
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].meta, "Shrink the context");
+        assert_eq!(from, 0);
+        assert_eq!(effort_label("medium"), "Med");
+        assert_eq!(effort_label("turbo"), "Turbo");
+        let (providers, _, _) = parse_model_options(
+            &json!({"providers": [{"slug": "a", "name": "A", "models": ["m"], "capabilities": {"m": {"reasoning_efforts": ["low", "high"]}}}]}),
+        );
+        assert_eq!(providers[0].efforts["m"], vec!["low", "high"]);
     }
 
     #[test]

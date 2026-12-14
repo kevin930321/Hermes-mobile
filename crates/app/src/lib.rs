@@ -14,7 +14,7 @@ mod transcript;
 use bridge::Ui;
 use hermes_core::auth::{Probe, Provider};
 use hermes_core::{demo, Command, Engine, Phase, Settings, Update};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -122,13 +122,29 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         let send = send.clone();
         move |id| send(Command::OpenSession(id.to_string()))
     });
-    app.on_send({
-        let send = send.clone();
-        move |text| {
-            send(Command::Send(text.to_string()));
-            with_ui(|ui| ui.follow(true));
-        }
+    app.on_send(|text| {
+        with_ui(|ui| {
+            ui.send(&text);
+            ui.follow(true);
+        })
     });
+    app.on_send_edit(|text| {
+        with_ui(|ui| {
+            ui.send_edit(&text);
+            ui.follow(true);
+        })
+    });
+    app.on_open_gallery(|| with_ui(|ui| ui.open_gallery()));
+    app.on_ask_photos(|| with_ui(|ui| ui.ask_photos()));
+    app.on_toggle_photo(|id| with_ui(|ui| ui.toggle_photo(&id)));
+    app.on_remove_attachment(|id| with_ui(|ui| ui.remove_attachment(&id)));
+    app.on_copy_item(|key| with_ui(|ui| ui.copy_item(&key)));
+    app.on_retry(|| with_ui(|ui| ui.retry()));
+    app.on_begin_edit(|key| with_ui(|ui| ui.begin_edit(&key)));
+    app.on_cancel_edit(|| with_ui(|ui| ui.cancel_edit()));
+    app.on_draft_edited(|text| with_ui(|ui| ui.draft_edited(&text)));
+    app.on_pick_completion(|index| with_ui(|ui| ui.pick_completion(index.max(0) as usize)));
+    app.on_pick_effort(|effort| with_ui(|ui| ui.pick_effort(&effort)));
     app.on_stop({
         let send = send.clone();
         move || send(Command::Interrupt)
@@ -261,6 +277,27 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         "settings" => app.set_overlay(5),
         "work" => with_ui(|ui| ui.open_first_group()),
+        "gallery" => {
+            with_ui(|ui| ui.demo_photos(3));
+            app.set_overlay(7);
+        }
+        "attach" => {
+            with_ui(|ui| ui.demo_photos(2));
+            app.set_draft("/mo".into());
+            with_ui(|ui| {
+                ui.apply(Update::Completions { text: "/mo".into(), items: demo::completions(), replace_from: 0 });
+            });
+        }
+        "menu" => {
+            let key = app.get_rows().row_data(0).map(|r| r.key).unwrap_or_default();
+            app.set_menu_key(key);
+            app.set_overlay(6);
+        }
+        "edit" => {
+            let key = app.get_rows().row_data(0).map(|r| r.key.to_string()).unwrap_or_default();
+            with_ui(|ui| ui.begin_edit(&key));
+        }
+        "effort" => app.set_overlay(8),
         "light" => window.global::<Theme>().set_dark(false),
         "zh" => {
             window.global::<Tr>().set_zh(true);
@@ -293,8 +330,28 @@ pub fn run() -> Result<(), slint::PlatformError> {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
+    use slint::android::android_activity::{MainEvent, PollEvent};
     platform::set_app(app.clone());
-    slint::android::init(app).expect("the Android backend starts");
+    // Off screen, a finished reply becomes a notification; back on screen, dial again at once
+    // (Android may have dropped the connection while the app was away).
+    slint::android::init_with_event_listener(app, |event| {
+        if let PollEvent::Main(main) = event {
+            match main {
+                MainEvent::Pause | MainEvent::Stop => platform::set_background(true),
+                MainEvent::Resume { .. } | MainEvent::Start => {
+                    let was_away = platform::in_background();
+                    platform::set_background(false);
+                    if was_away {
+                        let _ = slint::invoke_from_event_loop(|| {
+                            with_ui(|ui| ui.came_back());
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    })
+    .expect("the Android backend starts");
     if let Err(error) = run() {
         eprintln!("hermes-mobile: {error}");
     }

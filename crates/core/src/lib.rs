@@ -10,7 +10,7 @@ pub mod protocol;
 pub mod store;
 pub mod util;
 
-pub use engine::{Command, Engine, Phase, SessionView, Update};
+pub use engine::{Command, Engine, Phase, SessionView, Update, Upload};
 pub use model::{Item, ItemKind, ToolStatus};
 pub use protocol::{Prompt, ProviderModels, SessionRow};
 pub use store::Settings;

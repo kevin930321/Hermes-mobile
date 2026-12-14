@@ -7,8 +7,9 @@
 use crate::auth::{self, AuthError};
 use crate::model::{Change, Item, Transcript};
 use crate::protocol::{
-    data_url_bytes, error_frame, parse_incoming, parse_model_options, parse_profiles, parse_prompt, parse_request_prompt, parse_session_rows, parse_snapshot,
-    request_frame, result_frame, Agent, Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot, CLIENT_NAME,
+    data_url_bytes, error_frame, parse_completions, parse_incoming, parse_model_options, parse_profiles, parse_prompt, parse_request_prompt,
+    parse_session_rows, parse_snapshot, request_frame, result_frame, Agent, Completion, Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot,
+    CLIENT_NAME,
 };
 use crate::store::{AuthMode, Saved, Settings, Store};
 use crate::util::{clip, encode_component, normalize_base_url, uuid_v4, ws_url};
@@ -19,6 +20,13 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio_tungstenite::tungstenite::Message;
+
+/// An image to send with a message.
+#[derive(Debug, Clone)]
+pub struct Upload {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
 
 /// What the UI asks for.
 #[derive(Debug, Clone)]
@@ -54,6 +62,22 @@ pub enum Command {
     OpenSession(String),
     NewSession,
     Send(String),
+    /// A message with images.
+    SendWithImages {
+        text: String,
+        images: Vec<Upload>,
+    },
+    /// Replace the person's message at transcript `index` and run the conversation again from it.
+    Edit {
+        index: usize,
+        text: String,
+    },
+    /// Run the last message again.
+    Retry,
+    /// Suggest completions for a `/` command being typed.
+    CompleteSlash(String),
+    /// The reasoning level (`low`, `medium`, `high`, …) for the open conversation or the next new one.
+    SetReasoning(String),
     Interrupt,
     Approve {
         choice: String,
@@ -105,6 +129,8 @@ pub struct SessionView {
     pub status: String,
     /// Rows of older history that were not loaded.
     pub omitted: usize,
+    /// The reasoning level the conversation runs with; empty: the model's default.
+    pub reasoning: String,
 }
 
 /// What the UI is told.
@@ -144,6 +170,19 @@ pub enum Update {
         model: String,
         provider: String,
     },
+    /// Suggestions for the `/` command in `text`, replacing from byte `replace_from`.
+    Completions {
+        text: String,
+        items: Vec<Completion>,
+        replace_from: usize,
+    },
+    /// Put this in the composer (a command that fills in a prompt).
+    Prefill(String),
+    /// The open conversation's turn ended: what to say if the person is not looking.
+    TurnFinished {
+        title: String,
+        text: String,
+    },
 }
 
 enum RestOp {
@@ -167,6 +206,8 @@ enum Internal {
         deleted: Option<String>,
         result: Result<(), String>,
     },
+    /// Try the waiting submit again (the session was still busy).
+    Resubmit(u64),
     /// `/api/profiles/sessions`: every agent's conversations, and each agent's total.
     Listed {
         query: String,
@@ -185,13 +226,24 @@ enum Pending {
     List,
     Profiles,
     Avatar(String),
-    Resume { stored_id: String },
-    Create { first_prompt: String },
+    Resume {
+        stored_id: String,
+    },
+    Create,
+    Attach,
     Submit,
+    Slash,
+    Complete(String),
+    SetReasoning(String),
     Interrupt,
+    /// Stop the running turn, then send what is waiting (an edit cannot be queued behind it).
+    InterruptThenSend,
     Respond,
     Models,
-    SetModel { model: String, provider: String },
+    SetModel {
+        model: String,
+        provider: String,
+    },
     Quiet,
 }
 
@@ -210,6 +262,26 @@ struct Current {
     status: String,
     generation: i64,
     revision: i64,
+    reasoning: String,
+}
+
+/// Where a rewind cuts the stored conversation.
+#[derive(Debug, Clone)]
+struct Rewind {
+    row_id: Option<i64>,
+    ordinal: usize,
+    /// More than the last turn goes (the desktop asks first; the person already did here).
+    deep: bool,
+}
+
+/// A message on its way: images still to upload, then a submit or a command.
+#[derive(Debug, Clone)]
+struct Outgoing {
+    text: String,
+    images: Vec<Upload>,
+    attachments: Vec<Value>,
+    rewind: Option<Rewind>,
+    tries: u32,
 }
 
 /// A handle to the running engine.
@@ -291,6 +363,11 @@ struct Actor {
     /// from the socket, one agent at a time.
     rest_list: Option<bool>,
     avatars_asked: HashSet<String>,
+    outgoing: Option<Outgoing>,
+    /// The reasoning level the next new chat starts with.
+    draft_reasoning: String,
+    /// The latest text completions were asked for; older answers are dropped.
+    completing: String,
 }
 
 fn workspace_label(cwd: &str) -> String {
@@ -337,6 +414,9 @@ impl Actor {
             totals: HashMap::new(),
             rest_list: None,
             avatars_asked: HashSet::new(),
+            outgoing: None,
+            draft_reasoning: String::new(),
+            completing: String::new(),
         }
     }
 
@@ -609,8 +689,13 @@ impl Actor {
                 loading: cur.loading,
                 status: cur.status.clone(),
                 omitted: self.transcript.omitted,
+                reasoning: cur.reasoning.clone(),
             },
-            None => SessionView { model: self.draft_model.as_ref().map(|m| m.1.clone()).unwrap_or_else(|| self.default_model.clone()), ..Default::default() },
+            None => SessionView {
+                model: self.draft_model.as_ref().map(|m| m.1.clone()).unwrap_or_else(|| self.default_model.clone()),
+                reasoning: self.draft_reasoning.clone(),
+                ..Default::default()
+            },
         }
     }
 
@@ -781,7 +866,36 @@ impl Actor {
                 self.reset_conversation();
                 self.emit_view();
             }
-            Command::Send(text) => self.send_prompt(text),
+            Command::Send(text) => self.send_prompt(text, Vec::new()),
+            Command::SendWithImages { text, images } => self.send_prompt(text, images),
+            Command::Edit { index, text } => self.edit_message(index, text),
+            Command::Retry => {
+                let last = self.transcript.items.iter().rposition(|i| i.kind == ItemKind::User);
+                match last {
+                    Some(index) => {
+                        let text = self.transcript.items[index].text.clone();
+                        self.edit_message(index, text);
+                    }
+                    None => self.toast("Nothing to retry yet"),
+                }
+            }
+            Command::CompleteSlash(text) => {
+                self.completing = text.clone();
+                let token = text.trim_start();
+                if !token.starts_with('/') || token.contains(char::is_whitespace) || self.ws.is_none() {
+                    self.emit(Update::Completions { text, items: Vec::new(), replace_from: 0 });
+                    return;
+                }
+                let mut params = json!({"text": text});
+                if let Some(cur) = self.cur.as_ref().filter(|c| !c.live_id.is_empty()) {
+                    params["session_id"] = json!(cur.live_id);
+                }
+                if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+                    params["profile"] = json!(profile);
+                }
+                self.request("complete.slash", params, Pending::Complete(text));
+            }
+            Command::SetReasoning(effort) => self.set_reasoning(effort),
             Command::Interrupt => {
                 let Some(cur) = &self.cur else { return };
                 if cur.live_id.is_empty() {
@@ -878,7 +992,106 @@ impl Actor {
         }
     }
 
-    fn send_prompt(&mut self, text: String) {
+    fn send_prompt(&mut self, text: String, images: Vec<Upload>) {
+        let text = text.trim().to_string();
+        if text.is_empty() && images.is_empty() {
+            return;
+        }
+        if self.ws.is_none() || self.phase != Phase::Online {
+            self.toast("Not connected to the gateway yet");
+            return;
+        }
+        if self.outgoing.is_some() {
+            self.toast("The previous message is still being sent");
+            return;
+        }
+        if self.cur.as_ref().map(|c| c.loading).unwrap_or(false) {
+            self.toast("This conversation is still opening");
+            return;
+        }
+        // A few commands are the app's own: they act on the conversation, not through it.
+        if images.is_empty() {
+            let mut words = text.split_whitespace();
+            match words.next() {
+                Some("/retry") => return self.on_command(Command::Retry),
+                Some("/new") | Some("/reset") if self.cur.is_some() => return self.on_command(Command::NewSession),
+                Some("/title") | Some("/rename") => {
+                    let title = words.collect::<Vec<_>>().join(" ");
+                    if let Some(id) = self.cur.as_ref().map(|c| c.stored_id.clone()).filter(|i| !i.is_empty()) {
+                        if !title.is_empty() {
+                            return self.on_command(Command::Rename { id, title });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let shown = {
+            let mut lines: Vec<String> = images.iter().map(|i| format!("[image: {}]", i.name)).collect();
+            if !text.is_empty() {
+                lines.push(text.clone());
+            }
+            lines.join("\n")
+        };
+        self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0 });
+        if self.cur.is_none() {
+            // A new chat exists on the gateway only from its first message.
+            self.cur =
+                Some(Current { profile: self.agent.clone(), loading: true, running: true, reasoning: self.draft_reasoning.clone(), ..Default::default() });
+            self.transcript.clear();
+            self.dirty.clear();
+            self.transcript.push_user(&shown);
+            self.emit(Update::Items(self.transcript.items.clone()));
+            self.emit_view();
+            let mut params = json!({"request_id": uuid_v4()});
+            if !self.legacy {
+                let source = ["gui", "tui"]
+                    .into_iter()
+                    .find(|s| self.create_sources.iter().any(|x| x.as_str() == *s))
+                    .map(str::to_string)
+                    .or_else(|| self.create_sources.first().cloned());
+                if let Some(source) = source {
+                    params["source"] = json!(source);
+                }
+                if self.create_params.iter().any(|p| p == "client") {
+                    params["client"] = json!({"name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION")});
+                }
+            }
+            if let Some(profile) = self.profile_for(None) {
+                // RT-26 in the desktop: the picked profile always rides, `default` included.
+                params["profile"] = json!(profile);
+            }
+            let allowed = |key: &str| self.legacy || self.create_params.iter().any(|p| p == key);
+            if let Some((provider, model)) = self.draft_model.clone() {
+                if allowed("model") {
+                    params["model"] = json!(model);
+                }
+                if allowed("provider") && !provider.is_empty() {
+                    params["provider"] = json!(provider);
+                }
+            }
+            if !self.draft_reasoning.is_empty() && allowed("reasoning") {
+                params["reasoning"] = json!(self.draft_reasoning);
+            }
+            if !self.request("session.create", params, Pending::Create) {
+                self.cur = None;
+                self.outgoing = None;
+                self.toast("Not connected to the gateway yet");
+            }
+            return;
+        }
+        let change = self.transcript.push_user(&shown);
+        self.apply_changes(vec![change]);
+        if let Some(cur) = self.cur.as_mut() {
+            cur.running = true;
+            cur.status.clear();
+        }
+        self.emit_view();
+        self.proceed();
+    }
+
+    /// Replace the person's message at `index` and run from there.
+    fn edit_message(&mut self, index: usize, text: String) {
         let text = text.trim().to_string();
         if text.is_empty() {
             return;
@@ -887,82 +1100,151 @@ impl Actor {
             self.toast("Not connected to the gateway yet");
             return;
         }
-        let opening = match &self.cur {
-            None => None,
-            Some(cur) => Some(cur.loading || cur.live_id.is_empty()),
+        if self.outgoing.is_some() {
+            self.toast("The previous message is still being sent");
+            return;
+        }
+        let Some(item) = self.transcript.items.get(index).filter(|i| i.kind == ItemKind::User) else {
+            return;
         };
-        match opening {
-            None => {
-                // A new chat exists on the gateway only from its first message.
-                self.cur = Some(Current { profile: self.agent.clone(), loading: true, running: true, ..Default::default() });
-                self.transcript.clear();
-                self.dirty.clear();
-                self.transcript.push_user(&text);
-                self.emit(Update::Items(self.transcript.items.clone()));
-                self.emit_view();
-                let mut params = json!({"request_id": uuid_v4()});
-                if !self.legacy {
-                    let source = ["gui", "tui"]
-                        .into_iter()
-                        .find(|s| self.create_sources.iter().any(|x| x.as_str() == *s))
-                        .map(str::to_string)
-                        .or_else(|| self.create_sources.first().cloned());
-                    if let Some(source) = source {
-                        params["source"] = json!(source);
-                    }
-                    if self.create_params.iter().any(|p| p == "client") {
-                        params["client"] = json!({"name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION")});
-                    }
-                }
-                if let Some(profile) = self.profile_for(None) {
-                    // RT-26 in the desktop: the picked profile always rides, `default` included.
-                    params["profile"] = json!(profile);
-                }
-                if let Some((provider, model)) = self.draft_model.clone() {
-                    let allowed = |key: &str| self.legacy || self.create_params.iter().any(|p| p == key);
-                    if allowed("model") {
-                        params["model"] = json!(model);
-                    }
-                    if allowed("provider") && !provider.is_empty() {
-                        params["provider"] = json!(provider);
-                    }
-                }
-                if !self.request("session.create", params, Pending::Create { first_prompt: text }) {
-                    self.cur = None;
-                    self.toast("Not connected to the gateway yet");
-                }
+        let row_id = item.row_id;
+        let Some(running) = self.cur.as_ref().filter(|c| !c.live_id.is_empty()).map(|c| c.running) else {
+            self.toast("This conversation is still opening");
+            return;
+        };
+        let (ordinal, after) = self.transcript.user_position(index);
+        if row_id.is_none() && self.transcript.omitted > 0 {
+            // The ordinal counts only what is loaded; without the row's own id the cut could land
+            // on the wrong message.
+            self.toast("Reopen this conversation to edit an earlier message");
+            return;
+        }
+        self.outgoing = Some(Outgoing {
+            text: text.clone(),
+            images: Vec::new(),
+            attachments: Vec::new(),
+            rewind: Some(Rewind { row_id, ordinal, deep: after > 0 }),
+            tries: 0,
+        });
+        self.transcript.truncate_at(index);
+        self.transcript.push_user(&text);
+        self.prompt = None;
+        self.emit(Update::Prompt(None));
+        self.dirty.clear();
+        self.emit(Update::Items(self.transcript.items.clone()));
+        if let Some(cur) = self.cur.as_mut() {
+            cur.running = true;
+            cur.status.clear();
+        }
+        self.emit_view();
+        if running {
+            // A rewind is never queued behind a running turn: stop it first.
+            let live = self.cur.as_ref().map(|c| c.live_id.clone()).unwrap_or_default();
+            let generation = self.cur.as_ref().map(|c| c.generation).unwrap_or(0);
+            let mut params = json!({"session_id": live});
+            if !self.legacy {
+                params["execution_generation"] = json!(generation);
             }
-            Some(true) => self.toast("This conversation is still opening"),
-            Some(false) => {
-                let change = self.transcript.push_user(&text);
-                self.apply_changes(vec![change]);
-                self.submit(text);
+            if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+                params["profile"] = json!(profile);
             }
+            self.request("session.interrupt", params, Pending::InterruptThenSend);
+        } else {
+            self.proceed();
         }
     }
 
-    /// Send `text` as a prompt to the open conversation (its user row is already shown).
-    fn submit(&mut self, text: String) {
-        let Some(cur) = self.cur.as_mut() else { return };
-        cur.running = true;
-        cur.status.clear();
-        let live = cur.live_id.clone();
-        let mut params = if self.legacy {
-            json!({"session_id": live, "text": text, "submission_id": uuid_v4()})
-        } else {
-            json!({"session_id": live, "text": text, "input_id": uuid_v4()})
+    /// Advance the waiting message: upload its next image, or send it.
+    fn proceed(&mut self) {
+        let Some(live) = self.cur.as_ref().map(|c| c.live_id.clone()).filter(|l| !l.is_empty()) else {
+            return;
         };
-        if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+        let Some(out) = self.outgoing.clone() else {
+            return;
+        };
+        let profile = self.profile_for(self.cur.as_ref());
+        if let Some(image) = out.images.first() {
+            use base64::Engine as _;
+            let mut params = json!({
+                "session_id": live,
+                "content_base64": base64::engine::general_purpose::STANDARD.encode(&image.bytes),
+                "filename": image.name,
+            });
+            if let Some(profile) = &profile {
+                params["profile"] = json!(profile);
+            }
+            self.request("image.attach_bytes", params, Pending::Attach);
+            return;
+        }
+        if out.text.starts_with('/') && out.attachments.is_empty() && out.rewind.is_none() {
+            let command = out.text.trim_start_matches('/').to_string();
+            let mut params = json!({"session_id": live, "command": command});
+            if let Some(profile) = &profile {
+                params["profile"] = json!(profile);
+            }
+            self.request("slash.exec", params, Pending::Slash);
+            return;
+        }
+        let mut params = if self.legacy {
+            json!({"session_id": live, "text": out.text, "submission_id": uuid_v4()})
+        } else {
+            json!({"session_id": live, "text": out.text, "input_id": uuid_v4()})
+        };
+        if !out.attachments.is_empty() {
+            params["attachments"] = Value::Array(out.attachments.clone());
+        }
+        if let Some(rewind) = &out.rewind {
+            match rewind.row_id {
+                Some(row) => params["truncate_before_row_id"] = json!(row),
+                None => params["truncate_before_user_ordinal"] = json!(rewind.ordinal),
+            }
+            params["confirm_truncate"] = json!(true);
+            if rewind.ordinal == 0 && self.transcript.omitted == 0 {
+                params["confirm_empty_truncate"] = json!(true);
+            }
+            if rewind.deep {
+                params["confirm_deep_truncate"] = json!(true);
+            }
+        }
+        if let Some(profile) = &profile {
             params["profile"] = json!(profile);
         }
         if !self.request("prompt.submit", params, Pending::Submit) {
-            let change = self.transcript.push_error("Not connected: the message was not sent");
-            self.apply_changes(vec![change]);
-            if let Some(cur) = self.cur.as_mut() {
-                cur.running = false;
-            }
+            self.fail_outgoing("Not connected: the message was not sent");
+        }
+    }
+
+    /// The waiting message could not go: say why and settle the turn.
+    fn fail_outgoing(&mut self, message: &str) {
+        self.outgoing = None;
+        self.transcript.awaiting_start = false;
+        let change = self.transcript.push_error(message);
+        self.apply_changes(vec![change]);
+        if let Some(cur) = self.cur.as_mut() {
+            cur.running = false;
+            cur.status.clear();
         }
         self.emit_view();
+    }
+
+    fn set_reasoning(&mut self, effort: String) {
+        match self.cur.as_ref().filter(|c| !c.live_id.is_empty()) {
+            None => {
+                self.draft_reasoning = effort;
+                self.emit_view();
+            }
+            Some(cur) => {
+                let params = json!({
+                    "session_id": cur.live_id,
+                    "request_id": uuid_v4(),
+                    "expected_revision": cur.revision,
+                    "expected_generation": cur.generation,
+                    "operation": "reasoning",
+                    "payload": {"effort": effort},
+                });
+                self.request("session.mutate", params, Pending::SetReasoning(effort));
+            }
+        }
     }
 
     fn answer_prompt(&mut self, clarify: bool, answer: String) {
@@ -1149,6 +1431,11 @@ impl Actor {
                     }
                 }
             }
+            Internal::Resubmit(gen) => {
+                if gen == self.gen && self.outgoing.is_some() {
+                    self.proceed();
+                }
+            }
             Internal::Rest { deleted, result } => match result {
                 Ok(()) => {
                     if let Some(id) = deleted {
@@ -1298,6 +1585,9 @@ impl Actor {
                     if let Some(cwd) = payload.get("cwd").and_then(Value::as_str).filter(|c| !c.is_empty()) {
                         cur.workspace = workspace_label(cwd);
                     }
+                    if let Some(effort) = payload.get("reasoning_effort").and_then(Value::as_str) {
+                        cur.reasoning = effort.to_string();
+                    }
                     if let Some(running) = payload.get("running").and_then(Value::as_bool) {
                         if cur.running && !running {
                             settle = true;
@@ -1308,7 +1598,7 @@ impl Actor {
                 _ => {}
             }
             let after = (cur.running, cur.status.clone(), cur.model.clone(), cur.workspace.clone());
-            view_changed = before != after;
+            view_changed = before != after || ty == "session.info";
         }
         if list_stale {
             self.list_stale = true;
@@ -1320,6 +1610,14 @@ impl Actor {
         self.apply_changes(changes);
         if view_changed {
             self.emit_view();
+        }
+        if ty == "message.complete" {
+            // What a notification says when the person is not looking.
+            let reply = self.transcript.items.iter().rev().find(|i| i.kind == ItemKind::Assistant).map(|i| i.text.clone()).unwrap_or_default();
+            let failed = payload.get("status").and_then(Value::as_str) == Some("error");
+            let text = if failed { "The turn failed".to_string() } else { clip(&crate::markdown::strip_inline(reply.trim()).replace('\n', " "), 180) };
+            let title = self.cur.as_ref().map(|c| c.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Hermes".to_string());
+            self.emit(Update::TurnFinished { title, text });
         }
     }
 
@@ -1408,29 +1706,120 @@ impl Actor {
                     self.toast(format!("Could not open the conversation: {}", e.message));
                 }
             }
-            (Pending::Create { first_prompt }, Ok(v)) => {
+            (Pending::Create, Ok(v)) => {
                 let snapshot = parse_snapshot(&v);
                 if snapshot.session_id.is_empty() {
+                    self.outgoing = None;
                     self.fail_new_chat("The gateway did not start a conversation");
                     return;
                 }
                 self.adopt_snapshot(snapshot, true);
                 self.draft_model = None;
+                self.draft_reasoning.clear();
                 self.list_stale = true;
-                self.submit(first_prompt);
+                self.proceed();
             }
-            (Pending::Create { .. }, Err(e)) => self.fail_new_chat(&e.message),
-            (Pending::Submit, Ok(_)) => {}
+            (Pending::Create, Err(e)) => {
+                self.outgoing = None;
+                self.fail_new_chat(&e.message);
+            }
+            (Pending::Attach, Ok(v)) => {
+                let attached = v.get("attached").and_then(Value::as_bool).unwrap_or(false);
+                let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+                if !attached || path.is_empty() {
+                    let message = v.get("message").and_then(Value::as_str).unwrap_or("The gateway did not accept the image").to_string();
+                    self.fail_outgoing(&message);
+                    return;
+                }
+                let mime = v.get("mime").and_then(Value::as_str).unwrap_or("image/jpeg").to_string();
+                if let Some(out) = self.outgoing.as_mut() {
+                    if !out.images.is_empty() {
+                        out.images.remove(0);
+                    }
+                    out.attachments.push(json!({"path": path, "mime": mime}));
+                }
+                self.proceed();
+            }
+            (Pending::Attach, Err(e)) => self.fail_outgoing(&format!("Could not upload the image: {}", e.message)),
+            (Pending::Submit, Ok(v)) => {
+                // A rewrite renumbers the surviving messages: keep their ids for the next rewind.
+                if let Some(ids) = v.get("survivor_user_row_ids").and_then(Value::as_array) {
+                    let ids: Vec<Option<i64>> = ids.iter().map(Value::as_i64).collect();
+                    self.transcript.rebind_row_ids(&ids, 1);
+                }
+                self.outgoing = None;
+            }
             (Pending::Submit, Err(e)) => {
+                // 4009: the session is still busy (an edit raced the stop): try again shortly.
+                let retry = e.code == 4009 && self.outgoing.as_ref().map(|o| o.tries < 4).unwrap_or(false);
+                if retry {
+                    if let Some(out) = self.outgoing.as_mut() {
+                        out.tries += 1;
+                    }
+                    let (tx, gen) = (self.tx.clone(), self.gen);
+                    tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(600)).await;
+                        let _ = tx.send(Msg::Int(Internal::Resubmit(gen)));
+                    });
+                } else {
+                    self.fail_outgoing(&e.message);
+                }
+            }
+            (Pending::Slash, Ok(v)) => {
+                self.outgoing = None;
                 self.transcript.awaiting_start = false;
-                let change = self.transcript.push_error(&e.message);
-                self.apply_changes(vec![change]);
+                let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+                let kind = field("type");
+                let message = field("message");
+                if kind == "send" && !message.is_empty() {
+                    // The command expands into a prompt: send that.
+                    self.outgoing = Some(Outgoing { text: message, images: Vec::new(), attachments: Vec::new(), rewind: None, tries: 0 });
+                    self.proceed();
+                    return;
+                }
+                if kind == "prefill" && !message.is_empty() {
+                    self.emit(Update::Prefill(message));
+                }
+                let mut changes = Vec::new();
+                let output = field("output");
+                if !output.is_empty() {
+                    changes.push(self.transcript.push_output(&format!("```\n{output}\n```")));
+                }
+                for key in ["notice", "warning"] {
+                    let line = field(key);
+                    if !line.is_empty() {
+                        changes.push(self.transcript.push_notice(&line));
+                    }
+                }
+                if changes.is_empty() && kind != "prefill" {
+                    changes.push(self.transcript.push_notice("Done"));
+                }
+                self.apply_changes(changes);
                 if let Some(cur) = self.cur.as_mut() {
                     cur.running = false;
-                    cur.status.clear();
+                }
+                self.list_stale = true;
+                self.emit_view();
+            }
+            (Pending::Slash, Err(e)) => self.fail_outgoing(&e.message),
+            (Pending::Complete(text), Ok(v)) => {
+                if text == self.completing {
+                    let (items, replace_from) = parse_completions(&v);
+                    self.emit(Update::Completions { text, items, replace_from });
+                }
+            }
+            (Pending::Complete(_), Err(_)) => {}
+            (Pending::SetReasoning(effort), Ok(v)) => {
+                if let Some(cur) = self.cur.as_mut() {
+                    if let Some(revision) = v.get("revision").and_then(Value::as_i64) {
+                        cur.revision = cur.revision.max(revision);
+                    }
+                    cur.reasoning = v.get("effort").and_then(Value::as_str).unwrap_or(&effort).to_string();
                 }
                 self.emit_view();
             }
+            (Pending::SetReasoning(_), Err(e)) => self.toast(format!("Could not change the reasoning level: {}", e.message)),
+            (Pending::InterruptThenSend, _) => self.proceed(),
             (Pending::Interrupt, Ok(_)) | (Pending::Respond, Ok(_)) => {}
             (Pending::Interrupt, Err(e)) => self.toast(format!("Could not stop the turn: {}", e.message)),
             (Pending::Respond, Err(e)) => self.toast(format!("The answer was not accepted: {}", e.message)),
@@ -1530,6 +1919,7 @@ impl Actor {
             status: String::new(),
             generation: snapshot.generation,
             revision: snapshot.revision,
+            reasoning: snapshot.reasoning.clone(),
         });
         if !keep_transcript {
             self.transcript.load_history(&snapshot.rows);

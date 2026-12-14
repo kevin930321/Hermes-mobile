@@ -37,6 +37,8 @@ launch drawer         03-drawer       10
 launch new            04-new-chat     10
 launch signin         05-sign-in      10
 launch light          06-light        10
+launch gallery        07-gallery      10
+launch attach         08-attach       10
 
 adb shell setprop debug.hermes.demo ""
 adb logcat -d > "$OUT/logcat-full.txt" || true

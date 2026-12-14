@@ -92,11 +92,17 @@ async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop
                     "live-old",
                     "old-1",
                     json!([
-                        {"role": "user", "text": "What is in this folder?"},
+                        {"role": "user", "text": "What is in this folder?", "row_id": 41},
                         {"role": "assistant", "text": "Two files."}
                     ]),
                 )),
                 "session.detach" => Ok(json!({"detached": true})),
+                "image.attach_bytes" => Ok(json!({"attached": true, "path": "/srv/uploads/photo.jpg", "mime": "image/jpeg", "name": params["filename"]})),
+                "slash.exec" => Ok(json!({"type": "exec", "output": format!("ran {}", params["command"].as_str().unwrap_or(""))})),
+                "complete.slash" => Ok(json!({"items": [{"text": "/compress", "display": "/compress", "meta": "Shrink the context"}], "replace_from": 0})),
+                "session.mutate" => {
+                    Ok(json!({"session_id": params["session_id"], "operation": params["operation"], "revision": 9, "effort": params["payload"]["effort"]}))
+                }
                 "approval.respond" => Ok(json!({"status": "resolved", "prompt_id": params["prompt_id"]})),
                 "prompt.submit" => Ok(
                     json!({"admission_id": "a1", "ref": {"profile_id": "default", "session_id": params["session_id"]}, "sequence": 1, "status": "started", "outcome": null, "authority_epoch": 1, "execution_generation": 5}),
@@ -313,4 +319,69 @@ async fn switching_agent_lists_its_chats_and_starts_chats_there() {
     assert_eq!(create["params"]["profile"], "echo");
     let submit = h.request("prompt.submit").await;
     assert_eq!(submit["params"]["profile"], "echo");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn images_are_uploaded_then_submitted_with_the_prompt() {
+    let mut h = Harness::start().await;
+    h.update("going online", |u| matches!(u, Update::Phase(Phase::Online))).await;
+    h.engine.send(Command::SendWithImages {
+        text: "What is this?".into(),
+        images: vec![hermes_core::engine::Upload { name: "photo.jpg".into(), bytes: vec![1, 2, 3] }],
+    });
+    h.request("session.create").await;
+    let attach = h.request("image.attach_bytes").await;
+    assert_eq!(attach["params"]["content_base64"], "AQID");
+    assert_eq!(attach["params"]["filename"], "photo.jpg");
+    let submit = h.request("prompt.submit").await;
+    assert_eq!(submit["params"]["text"], "What is this?");
+    assert_eq!(submit["params"]["attachments"], json!([{"path": "/srv/uploads/photo.jpg", "mime": "image/jpeg"}]));
+    let items = h.update("the prompt with its image", |u| matches!(u, Update::Items(items) if !items.is_empty())).await;
+    let Update::Items(items) = items else { unreachable!() };
+    assert_eq!(items[0].text, "[image: photo.jpg]\nWhat is this?");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editing_a_message_rewinds_from_its_row() {
+    let mut h = Harness::start().await;
+    h.update("the conversation list", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1)).await;
+    h.engine.send(Command::OpenSession("old-1".into()));
+    h.update("the stored history", |u| matches!(u, Update::Items(items) if items.len() == 2)).await;
+    h.engine.send(Command::Edit { index: 0, text: "What is in the parent folder?".into() });
+    let submit = h.request("prompt.submit").await;
+    let p = &submit["params"];
+    assert_eq!(p["text"], "What is in the parent folder?");
+    assert_eq!(p["truncate_before_row_id"], 41);
+    assert_eq!(p["confirm_truncate"], true);
+    assert_eq!(p["confirm_empty_truncate"], true);
+    assert!(p.get("confirm_deep_truncate").is_none());
+    let items = h.update("the rewound transcript", |u| matches!(u, Update::Items(items) if items.len() == 1)).await;
+    let Update::Items(items) = items else { unreachable!() };
+    assert_eq!(items[0].text, "What is in the parent folder?");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slash_commands_complete_and_run() {
+    let mut h = Harness::start().await;
+    h.update("the conversation list", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1)).await;
+    h.engine.send(Command::OpenSession("old-1".into()));
+    h.update("the stored history", |u| matches!(u, Update::Items(items) if items.len() == 2)).await;
+
+    h.engine.send(Command::CompleteSlash("/comp".into()));
+    let ask = h.request("complete.slash").await;
+    assert_eq!(ask["params"]["text"], "/comp");
+    let done = h.update("the suggestions", |u| matches!(u, Update::Completions { items, .. } if !items.is_empty())).await;
+    let Update::Completions { items, .. } = done else { unreachable!() };
+    assert_eq!(items[0].text, "/compress");
+
+    h.engine.send(Command::Send("/compress".into()));
+    let exec = h.request("slash.exec").await;
+    assert_eq!(exec["params"]["command"], "compress");
+    h.update("the command's output", |u| matches!(u, Update::ItemAppended(item) if item.text.contains("ran compress"))).await;
+
+    h.engine.send(Command::SetReasoning("high".into()));
+    let mutate = h.request("session.mutate").await;
+    assert_eq!(mutate["params"]["operation"], "reasoning");
+    assert_eq!(mutate["params"]["payload"], json!({"effort": "high"}));
+    h.update("the new level", |u| matches!(u, Update::Session(view) if view.reasoning == "high")).await;
 }

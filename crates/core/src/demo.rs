@@ -53,17 +53,29 @@ pub fn models() -> Update {
                 name: "Anthropic".into(),
                 current: true,
                 models: vec!["claude-sonnet-4.5".into(), "claude-opus-4.5".into(), "claude-haiku-4.5".into()],
+                efforts: [("claude-sonnet-4.5".to_string(), vec!["low".to_string(), "medium".to_string(), "high".to_string(), "max".to_string()])]
+                    .into_iter()
+                    .collect(),
             },
             ProviderModels {
                 slug: "openrouter".into(),
                 name: "OpenRouter".into(),
                 current: false,
                 models: vec!["deepseek/deepseek-v4-flash".into(), "google/gemini-3-pro".into()],
+                efforts: Default::default(),
             },
         ],
         model: "claude-sonnet-4.5".into(),
         provider: "anthropic".into(),
     }
+}
+
+/// Suggestions for `/mo`.
+pub fn completions() -> Vec<crate::protocol::Completion> {
+    [("/model", "Switch the model for this chat"), ("/moa", "Mixture of agents"), ("/mode", "Show or change the mode")]
+        .into_iter()
+        .map(|(text, meta)| crate::protocol::Completion { text: text.into(), display: text.into(), meta: meta.into() })
+        .collect()
 }
 
 const REPLY: &str = "Here are the three milestones for the Q4 desktop workspace launch:\n\n1. **Unified navigation & splits** – Consolidate destinations into the global rail with right-click split panes and keyboard shortcuts (`⌘K`, `⌘B`, `⌘⇧S`).\n2. **Per-agent workspace & projects** – Sync sidebar projects with `projects.db` so folder-backed chats automatically inherit Git, file tools, and agent settings.\n3. **Classic recovery & parity** – Keep one-toggle recovery to Classic under **Settings → Appearance → Advanced** with zero data migration risk.";
@@ -111,6 +123,7 @@ pub fn conversation(running: bool) -> Vec<Update> {
             loading: false,
             status: if running { "Running git log…".into() } else { String::new() },
             omitted: 0,
+            reasoning: "medium".into(),
         }),
         Update::Items(t.items),
         Update::Prompt(None),

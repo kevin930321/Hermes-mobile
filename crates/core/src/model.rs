@@ -38,6 +38,8 @@ pub struct Item {
     pub duration: Option<f64>,
     /// When the item began (Unix seconds): the stored row's time, or when the event arrived.
     pub timestamp: f64,
+    /// The stored row a person's message is (rewinds address it); none until it is reloaded.
+    pub row_id: Option<i64>,
 }
 
 impl Item {
@@ -53,6 +55,7 @@ impl Item {
             tool_id: String::new(),
             duration: None,
             timestamp: crate::util::now_secs(),
+            row_id: None,
         }
     }
 }
@@ -225,6 +228,37 @@ impl Transcript {
         Change::Appended(self.push(ItemKind::Error, text))
     }
 
+    /// A command's output, shown as a reply.
+    pub fn push_output(&mut self, text: &str) -> Change {
+        Change::Appended(self.push(ItemKind::Assistant, text))
+    }
+
+    /// Drop the item at `index` and everything after it (a rewind).
+    pub fn truncate_at(&mut self, index: usize) {
+        self.items.truncate(index);
+        self.open_assistant = self.open_assistant.filter(|i| *i < index);
+        self.open_thinking = self.open_thinking.filter(|i| *i < index);
+        self.awaiting_start = false;
+        self.turn_has_text = false;
+    }
+
+    /// Where a person's message stands among the person's messages: its ordinal (counting only
+    /// what is loaded) and how many come after it.
+    pub fn user_position(&self, index: usize) -> (usize, usize) {
+        let before = self.items[..index].iter().filter(|i| i.kind == ItemKind::User).count();
+        let after = self.items[index + 1..].iter().filter(|i| i.kind == ItemKind::User).count();
+        (before, after)
+    }
+
+    /// Give the surviving messages the row ids a rewrite assigned them (newest last).
+    pub fn rebind_row_ids(&mut self, ids: &[Option<i64>], skip_last: usize) {
+        let users: Vec<usize> = self.items.iter().enumerate().filter(|(_, i)| i.kind == ItemKind::User).map(|(k, _)| k).collect();
+        let users = &users[..users.len().saturating_sub(skip_last)];
+        for (slot, id) in users.iter().rev().zip(ids.iter().rev()) {
+            self.items[*slot].row_id = *id;
+        }
+    }
+
     /// Replace the transcript with stored display rows (`display_messages` of a snapshot, or
     /// `session.history`). Only the last [`HISTORY_WINDOW`] rows are kept.
     pub fn load_history(&mut self, rows: &[Value]) {
@@ -263,7 +297,8 @@ impl Transcript {
                             self.push(ItemKind::Notice, clip(shown.trim(), 300));
                         }
                     } else if !text.trim().is_empty() {
-                        self.push(ItemKind::User, text);
+                        let idx = self.push(ItemKind::User, text);
+                        self.items[idx].row_id = row.get("row_id").and_then(Value::as_i64);
                     }
                 }
                 "assistant" => {
@@ -644,6 +679,26 @@ mod tests {
         let first = t.items[0].id;
         t.load_history(&[json!({"role": "user", "text": "b"})]);
         assert!(t.items[0].id > first);
+    }
+
+    #[test]
+    fn rewinding_drops_the_tail_and_keeps_row_ids() {
+        let mut t = Transcript::new();
+        t.load_history(&[
+            json!({"role": "user", "text": "one", "row_id": 10}),
+            json!({"role": "assistant", "text": "a"}),
+            json!({"role": "user", "text": "two", "row_id": 12}),
+            json!({"role": "assistant", "text": "b"}),
+        ]);
+        assert_eq!(t.items[2].row_id, Some(12));
+        assert_eq!(t.user_position(0), (0, 1));
+        assert_eq!(t.user_position(2), (1, 0));
+        t.truncate_at(2);
+        assert_eq!(t.items.len(), 2);
+        t.push_user("two, edited");
+        t.rebind_row_ids(&[Some(20)], 1);
+        assert_eq!(t.items[0].row_id, Some(20));
+        assert_eq!(t.items[2].row_id, None);
     }
 
     #[test]

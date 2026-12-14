@@ -515,6 +515,26 @@ component TableGrid inherits Rectangle {
     }
 }
 
+// A small icon button under a reply.
+component MiniAction inherits Rectangle {
+    in property <image> icon;
+    callback tapped();
+    width: 36px;
+    height: 32px;
+    border-radius: 3px;
+    background: touch.pressed ? Theme.ink-7 : transparent;
+    Icon {
+        source: root.icon;
+        size: 15px;
+        tint: Theme.text-4;
+    }
+    touch := TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
 // One row of the conversation.
 export component TranscriptRow inherits Rectangle {
     in property <Row> line;
@@ -527,9 +547,10 @@ export component TranscriptRow inherits Rectangle {
         if root.line.kind == 0: HorizontalLayout {
             alignment: end;
             padding-left: 28px;
-            Rectangle {
+            bubble := Rectangle {
                 border-radius: 6px;
-                background: Theme.bubble;
+                background: bubble-touch.pressed ? Theme.ink-10 : Theme.bubble;
+                property <bool> held: false;
                 HorizontalLayout {
                     padding: 10px;
                     padding-left: 12px;
@@ -539,6 +560,23 @@ export component TranscriptRow inherits Rectangle {
                         color: Theme.text;
                         font-size: Theme.chat-size;
                         wrap: word-wrap;
+                    }
+                }
+                // Hold a message for its menu: copy, edit.
+                bubble-touch := TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down) {
+                            bubble.held = false;
+                        }
+                    }
+                }
+                Timer {
+                    interval: 450ms;
+                    running: bubble-touch.pressed && !bubble.held;
+                    triggered => {
+                        bubble.held = true;
+                        App.menu-key = root.line.key;
+                        App.overlay = 6;
                     }
                 }
             }
@@ -692,6 +730,24 @@ export component TranscriptRow inherits Rectangle {
             lines: root.line.table;
             natural: root.line.table-width;
             least: root.line.table-least;
+        }
+
+        // Under a reply: copy it; under the last one, also run it again.
+        if root.line.kind == 13: HorizontalLayout {
+            alignment: start;
+            spacing: 2px;
+            MiniAction {
+                icon: @image-url("../assets/icons/copy.svg");
+                tapped => {
+                    App.copy-item(root.line.key);
+                }
+            }
+            if root.line.level == 1: MiniAction {
+                icon: @image-url("../assets/icons/refresh-cw.svg");
+                tapped => {
+                    App.retry();
+                }
+            }
         }
 
         if root.line.kind == 12: WorkGroup {

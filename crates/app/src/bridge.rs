@@ -1,10 +1,15 @@
 //! Engine updates → interface state. Everything here runs on the UI thread.
 
+mod compose;
+
 use crate::transcript::{self, Cache, Context};
-use crate::{platform, AgentEntry, App, AppWindow, ChoiceEntry, ModelEntry, ProviderEntry, Row, SessionEntry, Theme, Tr};
-use hermes_core::protocol::{model_label, Agent};
+use crate::{
+    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, GalleryEntry, ModelEntry, ProviderEntry, Row,
+    SessionEntry, Theme, Tr,
+};
+use hermes_core::protocol::{model_label, Agent, Completion};
 use hermes_core::util::{age_label, host_label, now_secs};
-use hermes_core::{Command, Engine, Item, ItemKind, Phase, Prompt, SessionRow, Update};
+use hermes_core::{Command, Engine, Item, ItemKind, Phase, Prompt, ProviderModels, SessionRow, Update};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -72,6 +77,26 @@ pub struct Ui {
     toast_timer: slint::Timer,
     scroll_soon: slint::Timer,
     scroll_later: slint::Timer,
+    // ---- composing (see `compose.rs`) ----
+    gallery: Rc<VecModel<GalleryEntry>>,
+    attachments: Rc<VecModel<AttachmentEntry>>,
+    completions: Rc<VecModel<CompletionEntry>>,
+    efforts: Rc<VecModel<EffortEntry>>,
+    photos: Vec<platform::Photo>,
+    picked: Vec<(platform::Photo, Option<slint::Image>)>,
+    gallery_generation: u64,
+    gallery_timer: slint::Timer,
+    demo_gallery: bool,
+    completion_items: Vec<Completion>,
+    completion_from: usize,
+    complete_timer: slint::Timer,
+    /// The transcript index of the message being edited.
+    editing: Option<usize>,
+    model_providers: Vec<ProviderModels>,
+    model: String,
+    reasoning: String,
+    asked_notifications: bool,
+    models_asked_for: String,
 }
 
 impl Ui {
@@ -104,6 +129,24 @@ impl Ui {
             toast_timer: slint::Timer::default(),
             scroll_soon: slint::Timer::default(),
             scroll_later: slint::Timer::default(),
+            gallery: Rc::new(VecModel::default()),
+            attachments: Rc::new(VecModel::default()),
+            completions: Rc::new(VecModel::default()),
+            efforts: Rc::new(VecModel::default()),
+            photos: Vec::new(),
+            picked: Vec::new(),
+            gallery_generation: 0,
+            gallery_timer: slint::Timer::default(),
+            demo_gallery: false,
+            completion_items: Vec::new(),
+            completion_from: 0,
+            complete_timer: slint::Timer::default(),
+            editing: None,
+            model_providers: Vec::new(),
+            model: String::new(),
+            reasoning: String::new(),
+            asked_notifications: false,
+            models_asked_for: String::new(),
         };
         let app = window.global::<App>();
         app.set_rows(ModelRc::from(ui.rows.clone()));
@@ -113,6 +156,10 @@ impl Ui {
         app.set_agents(ModelRc::from(ui.agent_rows.clone()));
         app.set_providers(ModelRc::from(ui.providers.clone()));
         app.set_prompt_choices(ModelRc::from(ui.choices.clone()));
+        app.set_gallery(ModelRc::from(ui.gallery.clone()));
+        app.set_attachments(ModelRc::from(ui.attachments.clone()));
+        app.set_completions(ModelRc::from(ui.completions.clone()));
+        app.set_efforts(ModelRc::from(ui.efforts.clone()));
         app.set_app_version(env!("CARGO_PKG_VERSION").into());
         ui
     }
@@ -285,6 +332,7 @@ impl Ui {
         let Some(window) = self.window.upgrade() else { return };
         self.show_prompt(&window.global::<App>());
         self.render();
+        self.show_efforts();
     }
 
     pub fn apply(&mut self, update: Update) {
@@ -304,6 +352,9 @@ impl Ui {
                     app.set_password(SharedString::new());
                     app.set_screen(1);
                 } else {
+                    if phase == Phase::Online {
+                        self.online();
+                    }
                     app.set_signin_error(SharedString::new());
                     app.set_signin_busy(false);
                     app.set_browser_wait(false);
@@ -413,6 +464,21 @@ impl Ui {
                 app.set_session_pinned(self.listed.iter().any(|s| s.id == self.session_id && s.pinned));
                 if changed {
                     app.set_prompt_answer(SharedString::new());
+                    if self.editing.take().is_some() {
+                        app.set_editing(false);
+                    }
+                }
+                if self.model != view.model || self.reasoning != view.reasoning {
+                    self.model = view.model.clone();
+                    self.reasoning = view.reasoning.clone();
+                    self.show_efforts();
+                }
+                // What the model can do decides the reasoning levels on offer.
+                if !self.model.is_empty() && self.models_asked_for != self.model && !self.model_providers.iter().any(|p| p.models.contains(&self.model)) {
+                    self.models_asked_for = self.model.clone();
+                    if let Some(engine) = &self.engine {
+                        engine.send(Command::LoadModels);
+                    }
                 }
             }
             Update::Items(items) => {
@@ -488,7 +554,15 @@ impl Ui {
                     }
                 }
                 self.models.set_vec(entries);
+                self.model_providers = providers;
+                if !model.is_empty() && self.model.is_empty() {
+                    self.model = model;
+                }
+                self.show_efforts();
             }
+            Update::Completions { text, items, replace_from } => self.show_completions(text, items, replace_from),
+            Update::Prefill(text) => self.prefill(&text),
+            Update::TurnFinished { title, text } => self.turn_finished(&title, &text),
         }
     }
 }
