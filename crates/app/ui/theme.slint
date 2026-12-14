@@ -6,28 +6,36 @@
 export global Theme {
     in-out property <bool> dark: true;
     // The desktop app's "Chat Text Size": conversation text only, 110% by default.
-    in-out property <float> chat-scale: 1.1;
+    in-out property <float> chat-scale: 1.0;
 
     // Surfaces: canvas -> veiled stage -> cards. Depth is ink layers and hairlines, not shadows.
-    out property <color> canvas: dark ? #0a0a1a : #e2e2e2;
-    out property <color> stage: dark ? #0e0e23f0 : #fafafaf5;
-    out property <color> stage-new: dark ? #0e0e23e2 : #ffffffcc;
-    out property <color> stage-solid: dark ? #0d0d23 : #f9f9f9;
-    out property <color> sidebar: dark ? #06061f : #fefefe;
-    out property <color> composer: dark ? #171730 : #ffffff;
-    out property <color> chrome: dark ? #12122db1 : #ffffff66;
+    out property <color> canvas: dark ? #0d0d1b : #f2f2f2;
+    out property <color> stage: dark ? #0e0e23 : #f5f5f5;
+    out property <color> stage-new: dark ? #0e0e23 : #f6f6f6;
+    out property <color> stage-solid: dark ? #0e0e23 : #f5f5f5;
+    out property <color> sidebar: dark ? #101029 : #fcfcfc;
+    // The global rail beside the sidebar.
+    out property <color> rail: dark ? #0d0d1b : #f2f2f2;
+    out property <color> composer: dark ? #171730 : #fffffe;
+    out property <color> composer-rim: dark ? #f2f2f21a : #17171942;
+    // The primary round control: ink on light, paper on navy.
+    out property <color> cta: dark ? #f2f2f2e6 : #171719e6;
+    out property <color> cta-ink: dark ? #171730 : #fffffe;
+    out property <color> chrome: dark ? #12122db1 : #ffffff33;
     out property <color> chrome-pressed: dark ? #21214dc8 : #1717191a;
     out property <color> elevated: dark ? #0d0d1e : #ffffff;
     out property <color> floating: dark ? #202033 : #ffffff;
+    out property <color> floating-rim: dark ? #f2f2f224 : #17171924;
+    out property <color> floating-hover: dark ? #f2f2f212 : #17171912;
     out property <color> card: dark ? #080817a5 : #0000000d;
-    out property <color> scrim: dark ? #00000080 : #00000033;
+    out property <color> scrim: dark ? #0000005e : #00000033;
     out property <color> bubble: dark ? #f2f2f20d : #17171905;
 
     // The ink ladder: one base colour at fixed alphas.
     out property <color> text: dark ? #f2f2f2 : #171719;
     out property <color> text-2: dark ? #f2f2f2b2 : #171719cc;
     out property <color> text-3: dark ? #f2f2f2a3 : #171719b8;
-    out property <color> text-4: dark ? #f2f2f299 : #171719a3;
+    out property <color> text-4: dark ? #f2f2f2a3 : #171719a3;
     out property <color> text-chrome: dark ? #f2f2f266 : #1717197a;
     out property <color> ink-2: dark ? #f2f2f205 : #17171905;
     out property <color> ink-4: dark ? #f2f2f20a : #1717190a;
@@ -196,4 +204,23 @@ export global Tr {
     out property <string> work-on-after: zh ? " 做什麼？" : " to work on?";
     out property <string> ask-before: zh ? "問 " : "Ask ";
     out property <string> ask-after: zh ? " 任何事" : " anything";
+    out property <string> welcome-new: zh ? "歡迎使用 Hermes Agent" : "Welcome to Hermes Agent";
+    out property <string> welcome-back: zh ? "歡迎回來。" : "Welcome back.";
+    out property <string> landing-sub: zh ? "想讓你的 agent 做些什麼？" : "What would you like your agent to work on?";
+    out property <string> untitled: zh ? "未命名對話" : "Untitled chat";
+    out property <string> change-model: zh ? "切換模型" : "Change model";
+    out property <string> switch-model: zh ? "切換模型" : "Switch model";
+    out property <string> current-model: zh ? "目前：" : "current: ";
+    out property <string> filter-models: zh ? "篩選供應商與模型…" : "Filter providers and models…";
+    out property <string> effort: zh ? "推理強度" : "Effort";
+    out property <string> options: zh ? "選項" : "Options";
+    out property <string> thinking-option: zh ? "思考" : "Thinking";
+    out property <string> fast-option: zh ? "快速" : "Fast";
+    out property <string> view: zh ? "檢視" : "View";
+    out property <string> right-sidebar: zh ? "右側欄" : "Right sidebar";
+    out property <string> open-settings: zh ? "開啟設定" : "Open settings";
+    out property <string> agents-label: zh ? "Agents" : "Agents";
+    out property <string> workspace-files: zh ? "工作區檔案" : "Workspace files";
+    out property <string> chat-one: zh ? " 個對話" : " chat";
+    out property <string> chat-many: zh ? " 個對話" : " chats";
 }

@@ -149,6 +149,8 @@ export global App {
     in-out property <int> screen: 0;
     in-out property <bool> drawer: false;
     // 0 none · 1 model picker · 2 chat actions · 3 rename · 4 delete confirmation · 5 settings
+    // 6 message menu · 8 reasoning · 10 file preview · 11 item actions · 12 editor
+    // 13 the composer's ⋯ menu · 14 the View menu
     in-out property <int> overlay: 0;
     // The main area: 0 the conversation · 1 skills · 2 memory · 3 config.yaml
     in-out property <int> page: 0;
@@ -291,6 +293,11 @@ export global App {
     in-out property <bool> editing: false;
     // The message a long-press opened the menu for.
     in-out property <string> menu-key;
+    // The message menu is for a reply (copy, retry) rather than a prompt (copy, edit).
+    in-out property <bool> menu-reply: false;
+    in-out property <bool> menu-retry: false;
+    // The composer's ⋯ menu is open under the reasoning submenu.
+    in-out property <bool> more-open: false;
     in-out property <string> draft;
     in-out property <string> query;
     in-out property <bool> at-bottom: true;

@@ -35,4 +35,4 @@ The APK is signed with the repository's **debug** key (`android/debug.keystore`,
 
 ## Credits
 
-Interface artwork, icons and fonts come from Hermes Agent (MIT, © Nous Research), Lucide (ISC), Oswald and JetBrains Mono (OFL), and Mona Sans (OFL; shipped here renamed *HM Sans* as its licence requires for modified versions). See `crates/app/assets`.
+Interface artwork, icons and fonts come from Hermes Agent (MIT, © Nous Research), Pixelarticons (MIT, © Gerrit Halfmann, the icon set the Hermes Webapp draws with), Oswald and JetBrains Mono (OFL), and Mona Sans (OFL; shipped here renamed *HM Sans* as its licence requires for modified versions). See `crates/app/assets`.

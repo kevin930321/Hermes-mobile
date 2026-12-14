@@ -13,22 +13,21 @@ export component Icon inherits Image {
     colorize: tint;
 }
 
-// A 34px chrome tile on the band, inside a 44px touch target.
+// A chrome button of the chat bar: 44px, 3px, the chrome fill, a 16px glyph at the chrome ink;
+// held (or its menu open) it takes the pressed fill and the stronger ink.
 export component Tile inherits Rectangle {
     in property <image> icon;
+    in property <bool> active: false;
+    in property <length> glyph: 16px;
     callback tapped();
-    width: 40px;
+    width: 44px;
     height: 44px;
-    Rectangle {
-        width: 34px;
-        height: 34px;
-        border-radius: 3px;
-        background: touch.pressed ? Theme.chrome-pressed : Theme.chrome;
-        Icon {
-            source: root.icon;
-            tint: Theme.text-2;
-            size: 18px;
-        }
+    border-radius: 3px;
+    background: touch.pressed ? Theme.chrome-pressed : root.active ? Theme.ink-5 : Theme.chrome;
+    Icon {
+        source: root.icon;
+        tint: root.active || touch.pressed ? Theme.text-2 : Theme.text-chrome;
+        size: root.glyph;
     }
     touch := TouchArea {
         clicked => {
@@ -143,47 +142,58 @@ export component AgentAvatar inherits Rectangle {
     }
 }
 
-// An agent in the sidebar: the picked one wears the brand fill, as on the desktop.
+// An agent in the sidebar: its orb, name and how many chats; the picked one wears the brand's
+// tint and a brand rim, as the webapp's.
 export component AgentCard inherits Rectangle {
     in property <AgentEntry> agent;
     callback tapped();
-    height: 56px;
+    height: 68px;
     border-radius: 9px;
-    background: root.agent.selected ? Theme.brand : touch.pressed ? Theme.ink-7 : Theme.ink-4;
+    background: root.agent.selected ? (Theme.dark ? #19199c : #eaeaff) : touch.pressed ? Theme.ink-7 : transparent;
+    border-width: root.agent.selected ? 1px : 0px;
+    border-color: Theme.dark ? #5a5ad7 : #5c5cf7;
     clip: true;
-    if root.agent.selected: Rectangle {
-        background: @linear-gradient(115deg, #ffffff00 0%, #ffffff00 55%, #ffffff14 56%, #ffffff00 78%);
-    }
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 12px;
-        spacing: 10px;
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 8px;
         VerticalLayout {
             alignment: center;
             AgentAvatar {
+                size: 28px;
                 has-avatar: root.agent.has-avatar;
                 avatar: root.agent.avatar;
-                fill: root.agent.selected ? #ffffff26 : Theme.ink-7;
-                glyph: root.agent.selected ? Theme.on-brand : Theme.text-2;
+                fill: Theme.brand;
+                glyph: Theme.on-brand;
             }
         }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            spacing: 2px;
+            spacing: 4px;
             Text {
                 text: root.agent.label;
-                color: root.agent.selected ? Theme.on-brand : Theme.text;
+                color: root.agent.selected && Theme.dark ? Theme.on-brand : Theme.text;
                 font-size: 14px;
                 font-weight: 600;
                 overflow: elide;
             }
             Text {
-                text: "\{root.agent.chats}" + Tr.chats-caps;
-                color: root.agent.selected ? #f2f2f2b2 : Theme.text-4;
-                font-family: Theme.mono;
-                font-size: 10.5px;
-                letter-spacing: 0.6px;
+                text: "\{root.agent.chats}" + (root.agent.chats == 1 ? Tr.chat-one : Tr.chat-many);
+                color: root.agent.selected && Theme.dark ? #f2f2f2a3 : Theme.text-4;
+                font-size: 12px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                Icon {
+                    source: root.agent.selected ? @image-url("../assets/icons/chevron-up.svg") : @image-url("../assets/icons/chevron-down.svg");
+                    size: 16px;
+                    tint: root.agent.selected && Theme.dark ? #f2f2f2b2 : Theme.text-3;
+                }
             }
         }
     }
@@ -203,7 +213,7 @@ export component Caption inherits Text {
     vertical-alignment: center;
 }
 
-// One chat in the sidebar: a dot, the title, its age. Hold it for its actions.
+// One chat in the sidebar: a status mark, the title, its age. Hold it for its actions.
 export component SessionRow inherits Rectangle {
     in property <SessionEntry> entry;
     in property <bool> selected: false;
@@ -212,22 +222,22 @@ export component SessionRow inherits Rectangle {
     callback held();
     property <bool> was-held: false;
     // A date heading ("Today", "Yesterday", "Earlier") above the first chat of its group.
-    property <length> head: root.entry.group != "" ? 30px : 0px;
-    height: Theme.touch + root.head;
+    property <length> head: root.entry.group != "" ? 28px : 0px;
+    height: 44px + root.head;
     if root.entry.group != "": Text {
-        x: 10px;
+        x: 8px;
         y: 0px;
-        height: 30px;
+        height: 28px;
         text: root.entry.group;
         color: Theme.text-4;
-        font-size: 11.5px;
+        font-size: 12px;
         vertical-alignment: center;
     }
     Rectangle {
         y: root.head;
-        height: Theme.touch;
+        height: 44px;
         border-radius: 6px;
-        background: root.selected ? Theme.ink-5 : touch.pressed ? Theme.ink-4 : transparent;
+        background: root.selected ? (Theme.dark ? Theme.ink-5 : Theme.ink-7) : touch.pressed ? Theme.ink-4 : transparent;
         HorizontalLayout {
             padding-left: 8px;
             padding-right: 8px;
@@ -238,21 +248,23 @@ export component SessionRow inherits Rectangle {
                     width: 5px;
                     height: 5px;
                     border-radius: 2.5px;
-                    background: root.entry.running ? Theme.pending : root.selected || root.strong ? Theme.text : Theme.text-4;
+                    background: root.entry.running ? Theme.pending : transparent;
                 }
             }
             Text {
                 horizontal-stretch: 1;
                 text: root.entry.title;
-                color: root.selected || root.strong ? Theme.text : Theme.text-4;
+                color: Theme.text;
                 font-size: 14px;
-                font-weight: root.strong ? 600 : 400;
+                font-weight: 600;
                 vertical-alignment: center;
                 overflow: elide;
             }
-            Caption {
+            Text {
                 text: root.entry.age;
-                font-size: 11px;
+                color: Theme.text-4;
+                font-size: 12px;
+                vertical-alignment: center;
             }
         }
         touch := TouchArea {
@@ -285,53 +297,37 @@ component CodeBox inherits Rectangle {
     in property <string> lang;
     in property <string> code;
     in property <bool> copyable: true;
+    // The code card: a 2% ink field, 6px, no rim and no header; copy sits in its corner.
     border-radius: 6px;
-    border-width: 1px;
-    border-color: Theme.ink-10;
-    background: Theme.ink-4;
+    background: Theme.bubble;
     clip: true;
-    VerticalLayout {
-        padding: 10px;
-        padding-left: 12px;
-        padding-right: 12px;
-        padding-top: root.copyable ? 4px : 10px;
-        spacing: 6px;
-        if root.copyable: HorizontalLayout {
-            height: 28px;
-            Caption {
-                horizontal-stretch: 1;
-                text: root.lang;
-                font-size: 11px;
-                horizontal-alignment: left;
-                vertical-alignment: center;
-            }
-            Rectangle {
-                width: 32px;
-                border-radius: 3px;
-                background: copy-touch.pressed ? Theme.ink-7 : transparent;
-                Icon {
-                    source: @image-url("../assets/icons/copy.svg");
-                    size: 14px;
-                    tint: Theme.text-4;
-                }
-                copy-touch := TouchArea {
-                    clicked => {
-                        App.copy-text(root.code);
-                    }
-                }
-            }
-        }
-        if !root.copyable && root.lang != "": Caption {
-            text: root.lang;
-            font-size: 11px;
-            horizontal-alignment: left;
-        }
+    HorizontalLayout {
+        padding: 12px;
+        padding-right: root.copyable ? 36px : 12px;
         Text {
             text: root.code;
             font-family: Theme.mono;
-            font-size: 12.5px * Theme.chat-scale;
+            font-size: 11.2px * Theme.chat-scale;
             color: Theme.text;
             wrap: word-wrap;
+        }
+    }
+    if root.copyable: Rectangle {
+        x: parent.width - 36px;
+        y: 0px;
+        width: 36px;
+        height: 32px;
+        border-radius: 3px;
+        background: copy-touch.pressed ? Theme.ink-7 : transparent;
+        Icon {
+            source: @image-url("../assets/icons/copy.svg");
+            size: 12px;
+            tint: Theme.text-3;
+        }
+        copy-touch := TouchArea {
+            clicked => {
+                App.copy-text(root.code);
+            }
         }
     }
 }
@@ -350,50 +346,60 @@ export component Spinner inherits Rectangle {
     }
 }
 
-// A disclosure row in the transcript: a tool call or the model's reasoning. Whether it is open
-// lives with the data (`Row.open`), so scrolling and live updates never lose it.
+// A disclosure row of a turn's work, as the webapp's: a small glyph, one quiet 12px line and a
+// chevron that turns down when the step is open. Whether it is open lives with the data.
 component Disclosure inherits Rectangle {
     in property <image> icon;
+    in property <bool> has-icon: true;
     in property <string> title;
+    // A second, quieter part of the line (the reasoning's first words).
     in property <string> detail;
     in property <string> body;
     in property <bool> open;
     in property <bool> prose: false;
+    // The chevron at the row's far end (reasoning) or right after the title (tools).
+    in property <bool> chevron-end: false;
     // 0 running · 1 done · 2 failed
     in property <int> status: 1;
     callback toggled();
     VerticalLayout {
-        spacing: 6px;
+        spacing: 8px;
         Rectangle {
-            height: 32px;
-            border-radius: 3px;
-            background: header-touch.pressed ? Theme.ink-5 : transparent;
+            height: 18px;
             HorizontalLayout {
-                spacing: 8px;
-                VerticalLayout {
+                spacing: 6px;
+                if root.status == 0: VerticalLayout {
                     alignment: center;
-                    if root.status == 0: Spinner {
-                        size: 14px;
-                        tint: Theme.brand-ink;
+                    Spinner {
+                        size: 12px;
+                        tint: Theme.text-3;
                     }
-                    if root.status != 0: Icon {
-                        source: root.icon;
-                        size: 14px;
-                        tint: root.status == 2 ? Theme.danger-ink : Theme.text-4;
+                }
+                if root.status != 0 && root.has-icon: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 16px;
+                        height: 16px;
+                        Icon {
+                            source: root.icon;
+                            size: 14px;
+                            tint: root.status == 2 ? Theme.danger-ink : Theme.text-3;
+                        }
                     }
                 }
                 Text {
                     text: root.title;
-                    font-size: 13px * Theme.chat-scale;
-                    color: root.status == 2 ? Theme.danger-ink : Theme.text-2;
+                    font-size: 12px;
+                    color: root.status == 2 ? Theme.danger-ink : Theme.text-4;
                     vertical-alignment: center;
                     overflow: elide;
+                    // Hugging its text so the chevron follows it.
+                    width: root.chevron-end ? self.preferred-width : min(self.preferred-width, parent.width - 40px);
                 }
-                Text {
+                if root.chevron-end: Text {
                     horizontal-stretch: 1;
                     text: root.detail;
-                    font-family: Theme.mono;
-                    font-size: 11.5px * Theme.chat-scale;
+                    font-size: 12px;
                     color: Theme.text-4;
                     vertical-alignment: center;
                     overflow: elide;
@@ -403,9 +409,12 @@ component Disclosure inherits Rectangle {
                     Icon {
                         visible: root.body != "";
                         source: root.open ? @image-url("../assets/icons/chevron-down.svg") : @image-url("../assets/icons/chevron-right.svg");
-                        size: 14px;
-                        tint: Theme.text-4;
+                        size: 12px;
+                        tint: Theme.text-3;
                     }
+                }
+                if !root.chevron-end: Rectangle {
+                    horizontal-stretch: 1;
                 }
             }
             header-touch := TouchArea {
@@ -415,15 +424,11 @@ component Disclosure inherits Rectangle {
                 }
             }
         }
-        if root.open && root.body != "" && root.prose: HorizontalLayout {
-            padding-left: 22px;
-            padding-bottom: 4px;
-            Text {
-                text: root.body;
-                color: Theme.text-3;
-                font-size: 13px * Theme.chat-scale;
-                wrap: word-wrap;
-            }
+        if root.open && root.body != "" && root.prose: Text {
+            text: root.body;
+            color: Theme.text-3;
+            font-size: 13px * Theme.chat-scale;
+            wrap: word-wrap;
         }
         if root.open && root.body != "" && !root.prose: CodeBox {
             code: root.body;
@@ -432,62 +437,42 @@ component Disclosure inherits Rectangle {
     }
 }
 
-// A turn's work folded into one line: "Worked for 12s · 4 tools", or the live step while it runs.
+// A turn's work folded into one quiet line, "Worked for 12s ›", or the live step while it runs.
 component WorkGroup inherits Rectangle {
     in property <string> label;
     in property <string> detail;
-    in property <string> count;
     in property <bool> open;
     // 0 running · 1 done · 2 something failed
     in property <int> status: 1;
     callback toggled();
-    height: 36px;
-    border-radius: 6px;
-    background: touch.pressed ? Theme.ink-7 : root.open ? Theme.ink-4 : Theme.ink-2;
-    border-width: 1px;
-    border-color: Theme.ink-10;
+    height: 18px;
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 8px;
-        spacing: 8px;
-        VerticalLayout {
+        spacing: 6px;
+        if root.status == 0: VerticalLayout {
             alignment: center;
-            if root.status == 0: Spinner {
-                size: 14px;
-                tint: Theme.brand-ink;
-            }
-            if root.status != 0: Icon {
-                source: root.status == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/circle-check.svg");
-                size: 14px;
-                tint: root.status == 2 ? Theme.danger-ink : Theme.text-4;
+            Spinner {
+                size: 12px;
+                tint: Theme.text-3;
             }
         }
         Text {
-            text: root.label;
-            font-size: 13px * Theme.chat-scale;
-            color: Theme.text-2;
-            vertical-alignment: center;
-        }
-        Text {
-            horizontal-stretch: 1;
-            text: root.detail;
-            font-family: Theme.mono;
-            font-size: 11.5px * Theme.chat-scale;
-            color: Theme.text-4;
+            text: root.detail != "" ? root.label + " · " + root.detail : root.label;
+            font-size: 12px;
+            color: root.status == 2 ? Theme.danger-ink : Theme.text-4;
             vertical-alignment: center;
             overflow: elide;
-        }
-        Caption {
-            text: root.count;
-            font-size: 11px;
+            width: min(self.preferred-width, parent.width - 30px);
         }
         VerticalLayout {
             alignment: center;
             Icon {
                 source: root.open ? @image-url("../assets/icons/chevron-down.svg") : @image-url("../assets/icons/chevron-right.svg");
-                size: 14px;
-                tint: Theme.text-4;
+                size: 12px;
+                tint: Theme.text-3;
             }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
         }
     }
     touch := TouchArea {
@@ -497,8 +482,9 @@ component WorkGroup inherits Rectangle {
     }
 }
 
-// A Markdown table as a grid: a tinted header, hairlines between rows, columns sized to their
-// content and shared out across the width; wider than the screen, it scrolls sideways.
+// A Markdown table as the webapp draws it: a 6px hairline frame, a faintly filled header with a
+// rule under it, open body rows; columns sized to their content and shared out across the width;
+// wider than the screen, it scrolls sideways.
 component TableGrid inherits Rectangle {
     in property <[TableLine]> lines;
     in property <float> natural;
@@ -523,8 +509,9 @@ component TableGrid inherits Rectangle {
         interactive: root.grid-width > self.width + 1px;
         grid := VerticalLayout {
             width: root.grid-width;
+            padding-bottom: 1px;
             for tl[index] in root.lines: Rectangle {
-                background: tl.header ? Theme.ink-4 : transparent;
+                background: tl.header ? Theme.ink-2 : transparent;
                 HorizontalLayout {
                     for cell in tl.cells: HorizontalLayout {
                         // With room for every column at its natural width, widths follow the
@@ -534,12 +521,12 @@ component TableGrid inherits Rectangle {
                             : cell.least * 1px * Theme.chat-scale + root.spare * (cell.weight - cell.least) / root.stretch;
                         padding-left: 10px;
                         padding-right: 10px;
-                        padding-top: tl.header ? 8px : 7px;
-                        padding-bottom: tl.header ? 8px : 7px;
+                        padding-top: tl.header ? 7px : 6px;
+                        padding-bottom: tl.header ? 6px : 6px;
                         StyledText {
                             text: cell.text;
                             default-color: tl.header ? Theme.text-2 : Theme.text;
-                            default-font-size: (tl.header ? 12.5px : 13.5px) * Theme.chat-scale;
+                            default-font-size: (tl.header ? 12px : 14px) * Theme.chat-scale;
                             link-color: Theme.brand-ink;
                             horizontal-alignment: cell.align == 1 ? TextHorizontalAlignment.center : cell.align == 2 ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
                             link-clicked(url) => {
@@ -548,28 +535,30 @@ component TableGrid inherits Rectangle {
                         }
                     }
                 }
-                if index + 1 < root.lines.length: Rectangle {
+                if tl.header: Rectangle {
                     y: parent.height - 1px;
                     height: 1px;
-                    background: tl.header ? Theme.ink-14 : Theme.ink-10;
+                    background: Theme.ink-10;
                 }
             }
         }
     }
 }
 
-// A small icon button under a reply.
+// A 44px ghost icon button: the actions under a prompt or a reply.
 component MiniAction inherits Rectangle {
     in property <image> icon;
+    in property <length> size: 14px;
+    in property <color> tint: Theme.text-3;
     callback tapped();
-    width: 36px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     border-radius: 3px;
     background: touch.pressed ? Theme.ink-7 : transparent;
     Icon {
         source: root.icon;
-        size: 15px;
-        tint: Theme.text-4;
+        size: root.size;
+        tint: root.tint;
     }
     touch := TouchArea {
         clicked => {
@@ -578,31 +567,32 @@ component MiniAction inherits Rectangle {
     }
 }
 
-// One row of the conversation.
+// One row of the conversation, on the webapp's 356px column (28px in from each edge).
 export component TranscriptRow inherits Rectangle {
     in property <Row> line;
     VerticalLayout {
         padding-top: root.line.gap * 1px;
-        padding-left: Theme.inset + (root.line.nested ? 22px : 0px);
-        padding-right: Theme.inset;
+        padding-left: 28px;
+        padding-right: 28px;
 
-        // The person's message: the conversation fill, 6px, hugging its text on the trailing side.
-        if root.line.kind == 0: HorizontalLayout {
-            alignment: end;
-            padding-left: 28px;
+        // The person's message: the conversation fill across the column, one line until opened,
+        // and under it the touch actions (open it, edit it) at the trailing edge.
+        if root.line.kind == 0: VerticalLayout {
             bubble := Rectangle {
                 border-radius: 6px;
-                background: bubble-touch.pressed ? Theme.ink-10 : Theme.bubble;
+                background: bubble-touch.pressed ? Theme.ink-7 : Theme.bubble;
                 property <bool> held: false;
                 HorizontalLayout {
-                    padding: 10px;
-                    padding-left: 12px;
-                    padding-right: 12px;
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
                     Text {
                         text: root.line.text;
                         color: Theme.text;
                         font-size: Theme.chat-size;
-                        wrap: word-wrap;
+                        wrap: root.line.open || root.line.level == 0 ? word-wrap : no-wrap;
+                        overflow: elide;
                     }
                 }
                 // Hold a message for its menu: copy, edit.
@@ -619,24 +609,42 @@ export component TranscriptRow inherits Rectangle {
                     triggered => {
                         bubble.held = true;
                         App.menu-key = root.line.key;
+                        App.menu-reply = false;
                         App.overlay = 6;
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 44px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.line.extra;
+                    color: Theme.text-4;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+                if root.line.level == 1: MiniAction {
+                    icon: root.line.open ? @image-url("../assets/icons/chevron-up.svg") : @image-url("../assets/icons/chevron-down.svg");
+                    size: 16px;
+                    tint: Theme.text-2;
+                    tapped => {
+                        App.toggle(root.line.key);
+                    }
+                }
+                MiniAction {
+                    icon: @image-url("../assets/icons/pencil.svg");
+                    size: 16px;
+                    tint: Theme.text-2;
+                    tapped => {
+                        App.begin-edit(root.line.key);
                     }
                 }
             }
         }
 
-        if root.line.kind == 0 && root.line.extra != "": Text {
-            text: root.line.extra;
-            color: Theme.text-4;
-            font-size: 11px;
-            horizontal-alignment: right;
-            height: 20px;
-            vertical-alignment: bottom;
-        }
-
         if root.line.kind == 1: StyledText {
             text: root.line.rich;
-            default-color: root.line.nested ? Theme.text-2 : Theme.text;
+            default-color: Theme.text;
             default-font-size: Theme.chat-size;
             link-color: Theme.brand-ink;
             link-clicked(url) => {
@@ -647,7 +655,7 @@ export component TranscriptRow inherits Rectangle {
         if root.line.kind == 2: Text {
             text: root.line.text;
             color: Theme.text;
-            font-size: (root.line.level <= 1 ? 20px : root.line.level == 2 ? 17px : 15px) * Theme.chat-scale;
+            font-size: (root.line.level <= 1 ? 18.2px : root.line.level == 2 ? 16.1px : 14.7px) * Theme.chat-scale;
             font-weight: 600;
             wrap: word-wrap;
         }
@@ -658,10 +666,10 @@ export component TranscriptRow inherits Rectangle {
         }
 
         if root.line.kind == 4: HorizontalLayout {
-            padding-left: root.line.level * 16px;
-            spacing: 8px;
+            padding-left: root.line.level * 18px;
+            spacing: 4px;
             Text {
-                width: 22px * Theme.chat-scale;
+                width: 16px * Theme.chat-scale;
                 text: root.line.aux;
                 color: Theme.text-3;
                 font-size: Theme.chat-size;
@@ -671,7 +679,7 @@ export component TranscriptRow inherits Rectangle {
             StyledText {
                 horizontal-stretch: 1;
                 text: root.line.rich;
-                default-color: root.line.nested ? Theme.text-2 : Theme.text;
+                default-color: Theme.text;
                 default-font-size: Theme.chat-size;
                 link-color: Theme.brand-ink;
                 link-clicked(url) => {
@@ -684,7 +692,7 @@ export component TranscriptRow inherits Rectangle {
             spacing: 12px;
             Rectangle {
                 width: 2px;
-                background: Theme.ink-20;
+                background: Theme.ink-14;
             }
             StyledText {
                 horizontal-stretch: 1;
@@ -704,9 +712,8 @@ export component TranscriptRow inherits Rectangle {
         }
 
         if root.line.kind == 7: Disclosure {
-            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/wrench.svg");
+            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/terminal.svg");
             title: root.line.text;
-            detail: root.line.aux;
             body: root.line.extra;
             status: root.line.level;
             open: root.line.open;
@@ -716,9 +723,10 @@ export component TranscriptRow inherits Rectangle {
         }
 
         if root.line.kind == 8: Disclosure {
-            icon: @image-url("../assets/icons/brain.svg");
+            has-icon: false;
             title: root.line.aux;
-            detail: "";
+            detail: root.line.open ? "" : root.line.extra;
+            chevron-end: true;
             body: root.line.text;
             status: root.line.busy ? 0 : 1;
             open: root.line.open;
@@ -738,9 +746,10 @@ export component TranscriptRow inherits Rectangle {
                     background: Theme.ink-10;
                 }
             }
-            Caption {
+            Text {
                 text: root.line.text;
-                font-size: 11px;
+                font-size: 12px;
+                color: Theme.text-4;
                 overflow: elide;
             }
             VerticalLayout {
@@ -784,27 +793,23 @@ export component TranscriptRow inherits Rectangle {
             least: root.line.table-least;
         }
 
-        // Under a reply: copy it; under the last one, also run it again.
+        // Under a reply, at its trailing edge: copy it, and its other actions.
         if root.line.kind == 13: HorizontalLayout {
-            alignment: start;
-            spacing: 2px;
+            alignment: end;
             MiniAction {
                 icon: @image-url("../assets/icons/copy.svg");
                 tapped => {
                     App.copy-item(root.line.key);
                 }
             }
-            if root.line.level == 1: MiniAction {
-                icon: @image-url("../assets/icons/refresh-cw.svg");
+            MiniAction {
+                icon: @image-url("../assets/icons/ellipsis.svg");
                 tapped => {
-                    App.retry();
+                    App.menu-key = root.line.key;
+                    App.menu-reply = true;
+                    App.menu-retry = root.line.level == 1;
+                    App.overlay = 6;
                 }
-            }
-            if root.line.extra != "": Text {
-                text: root.line.extra;
-                color: Theme.text-4;
-                font-size: 11px;
-                vertical-alignment: center;
             }
         }
 
@@ -817,10 +822,10 @@ export component TranscriptRow inherits Rectangle {
                 property <float> ratio: root.line.has-image && root.line.image.width > 0 ? root.line.image.height / root.line.image.width : 0.75;
                 width: root.line.has-image ? min(self.widest, max(96px, root.line.image.width * 1px)) : self.widest * 0.7;
                 height: min(self.width * self.ratio, 420px);
-                border-radius: 8px;
+                border-radius: 6px;
                 border-width: 1px;
                 border-color: Theme.ink-10;
-                background: Theme.ink-4;
+                background: Theme.bubble;
                 clip: true;
                 if root.line.has-image: Image {
                     width: parent.width;
@@ -859,10 +864,10 @@ export component TranscriptRow inherits Rectangle {
         // A file the reply hands over: open it here, or save it to the phone.
         if root.line.kind == 15: Rectangle {
             height: 52px;
-            border-radius: 8px;
+            border-radius: 6px;
             border-width: 1px;
             border-color: Theme.ink-10;
-            background: Theme.ink-4;
+            background: Theme.bubble;
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 6px;
@@ -892,7 +897,7 @@ export component TranscriptRow inherits Rectangle {
                         border-radius: 3px;
                         background: dl-touch.pressed ? Theme.ink-7 : transparent;
                         Icon {
-                            source: @image-url("../assets/icons/arrow-down.svg");
+                            source: @image-url("../assets/icons/download.svg");
                             size: 16px;
                             tint: Theme.text-2;
                         }
@@ -906,16 +911,15 @@ export component TranscriptRow inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        width: open-label.preferred-width + 20px;
+                        width: open-label.preferred-width + 32px;
                         height: 32px;
                         border-radius: 3px;
-                        border-width: 1px;
-                        border-color: Theme.ink-14;
-                        background: open-touch.pressed ? Theme.ink-7 : transparent;
+                        background: open-touch.pressed ? Theme.ink-10 : Theme.ink-4;
                         open-label := Text {
                             text: Tr.preview;
                             color: Theme.text;
                             font-size: 13px;
+                            font-weight: 600;
                         }
                         open-touch := TouchArea {
                             clicked => {
@@ -929,8 +933,7 @@ export component TranscriptRow inherits Rectangle {
 
         // A file that came with the person's message, under its bubble.
         if root.line.kind == 16: HorizontalLayout {
-            alignment: end;
-            padding-left: 28px;
+            alignment: start;
             Rectangle {
                 height: 30px;
                 border-radius: 3px;
@@ -942,15 +945,15 @@ export component TranscriptRow inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         Icon {
-                            source: root.line.level == 1 ? @image-url("../assets/icons/eye.svg") : @image-url("../assets/icons/file-text.svg");
-                            size: 13px;
-                            tint: Theme.text-4;
+                            source: root.line.level == 1 ? @image-url("../assets/icons/image.svg") : @image-url("../assets/icons/file-text.svg");
+                            size: 14px;
+                            tint: Theme.text-3;
                         }
                     }
                     Text {
                         text: root.line.text;
                         color: root.line.aux != "" ? Theme.text-2 : Theme.text-3;
-                        font-size: 12.5px * Theme.chat-scale;
+                        font-size: 12px * Theme.chat-scale;
                         vertical-alignment: center;
                         overflow: elide;
                     }
@@ -967,8 +970,7 @@ export component TranscriptRow inherits Rectangle {
         // A delegated child agent: its goal, what it is doing, and its summary once done.
         if root.line.kind == 14: Disclosure {
             icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/bot.svg");
-            title: root.line.text;
-            detail: root.line.aux;
+            title: root.line.aux != "" ? root.line.text + " · " + root.line.aux : root.line.text;
             body: root.line.extra;
             status: root.line.level;
             open: root.line.open;
@@ -981,22 +983,12 @@ export component TranscriptRow inherits Rectangle {
         if root.line.kind == 12: WorkGroup {
             label: root.line.text;
             detail: root.line.aux;
-            count: root.line.extra;
             status: root.line.level;
             open: root.line.open;
             toggled => {
                 App.toggle(root.line.key);
             }
         }
-    }
-
-    // Inside an opened group: a rule down the left edge ties the steps to their header.
-    if root.line.nested: Rectangle {
-        x: Theme.inset + 7px;
-        y: 0px;
-        width: 1px;
-        height: root.height;
-        background: Theme.ink-10;
     }
 }
 
@@ -1005,28 +997,147 @@ export component Switch inherits Rectangle {
     in property <bool> on;
     in property <bool> enabled: true;
     callback toggled(bool);
-    width: 40px;
-    height: 24px;
-    border-radius: 12px;
-    background: root.on ? Theme.brand : Theme.ink-14;
+    // The webapp's 28×16 switch: the brand track on, a 12px paper thumb.
+    width: 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: root.on ? Theme.brand : Theme.ink-20;
     opacity: root.enabled ? 1 : 0.5;
     Rectangle {
-        x: root.on ? parent.width - self.width - 3px : 3px;
-        y: 3px;
-        width: 18px;
-        height: 18px;
-        border-radius: 9px;
-        background: #ffffff;
+        x: root.on ? parent.width - self.width - 2px : 2px;
+        y: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: #f2f2f2;
         animate x {
             duration: 120ms;
         }
     }
+    // A thumb-sized target around the small track.
     TouchArea {
+        x: -12px;
+        y: -14px;
+        width: parent.width + 24px;
+        height: parent.height + 28px;
         enabled: root.enabled;
         clicked => {
             root.toggled(!root.on);
         }
     }
+}
+
+// ---- menus: the webapp's dropdown, 4px, the floating fill, a soft shadow (a rim on navy) ----
+
+export component MenuPanel inherits Rectangle {
+    // Submenus carry a 1px rim and 8px corners in the webapp.
+    in property <bool> rim: false;
+    height: menu-list.preferred-height;
+    border-radius: root.rim ? 8px : 4px;
+    background: Theme.floating;
+    border-width: root.rim || Theme.dark ? 1px : 0px;
+    border-color: Theme.floating-rim;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.dark ? #00000080 : #00000014;
+    // Taps inside never fall through to the page.
+    TouchArea { }
+    menu-list := VerticalLayout {
+        padding: 4px;
+        @children
+    }
+}
+
+export component MenuSeparator inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        x: -4px;
+        width: parent.width + 8px;
+        height: 1px;
+        background: Theme.ink-10;
+    }
+}
+
+export component MenuLabel inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> strong: false;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 8px;
+    padding-bottom: 4px;
+    Text {
+        text: root.text;
+        color: Theme.text-3;
+        font-size: root.strong ? 13px : 12px;
+        font-weight: root.strong ? 600 : 400;
+        overflow: elide;
+    }
+}
+
+export component MenuItem inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    in property <string> label;
+    // A quiet value before the chevron of a submenu row.
+    in property <string> trailing;
+    in property <bool> submenu: false;
+    in property <bool> checked: false;
+    in property <bool> highlighted: false;
+    in property <bool> dim: false;
+    in property <bool> danger: false;
+    callback tapped();
+    height: 44px;
+    border-radius: 3px;
+    background: touch.pressed || root.highlighted ? Theme.floating-hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 16px;
+                tint: root.danger ? Theme.danger-ink : Theme.text-3;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.danger ? Theme.danger-ink : root.dim ? Theme.text-3 : Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.trailing != "": Text {
+            text: root.trailing;
+            color: Theme.text-4;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        if root.submenu: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: @image-url("../assets/icons/chevron-right.svg");
+                size: 16px;
+                tint: Theme.text-3;
+            }
+        }
+        if root.checked: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: @image-url("../assets/icons/check.svg");
+                size: 12px;
+                tint: Theme.text;
+            }
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+    @children
 }
 
 // A text file being edited: monospaced, wrapped, the caret kept in view.
@@ -1069,34 +1180,21 @@ export component CodeEditor inherits Rectangle {
 // One destination in the sidebar's rail.
 export component RailButton inherits Rectangle {
     in property <image> icon;
+    // Spoken name only: the webapp's rail draws glyphs alone.
     in property <string> label;
     in property <bool> selected: false;
     callback tapped();
-    width: 52px;
-    height: 54px;
-    VerticalLayout {
-        alignment: center;
-        spacing: 3px;
-        HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                width: 40px;
-                height: 30px;
-                border-radius: 6px;
-                background: root.selected ? Theme.brand-selected : touch.pressed ? Theme.ink-7 : transparent;
-                Icon {
-                    source: root.icon;
-                    size: 18px;
-                    tint: root.selected ? Theme.text : Theme.text-3;
-                }
-            }
-        }
-        Text {
-            text: root.label;
-            color: root.selected ? Theme.text : Theme.text-4;
-            font-size: 10px;
-            horizontal-alignment: center;
-            overflow: elide;
+    width: 80px;
+    height: 40px;
+    Rectangle {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: root.selected ? Theme.ink-10 : touch.pressed ? Theme.ink-5 : transparent;
+        Icon {
+            source: root.icon;
+            size: 20px;
+            tint: root.selected ? Theme.ink-90 : Theme.text-3;
         }
     }
     touch := TouchArea {

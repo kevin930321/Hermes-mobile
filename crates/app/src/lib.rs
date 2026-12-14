@@ -260,6 +260,11 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
 
 /// Put a canned screen on the window (screenshots, the emulator job, design work).
 pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
+    // `light-<scene>` is the scene in the light theme.
+    let (light, scene) = match scene.strip_prefix("light-") {
+        Some(rest) => (true, rest),
+        None => (false, scene),
+    };
     let app = window.global::<App>();
     app.set_drawer(false);
     app.set_overlay(0);
@@ -363,11 +368,16 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
             });
         }),
         "light" => window.global::<Theme>().set_dark(false),
+        "more" => app.set_overlay(13),
+        "view" => app.set_overlay(14),
         "zh" => {
             window.global::<Tr>().set_zh(true);
             with_ui(|ui| ui.language_changed());
         }
         _ => {}
+    }
+    if light {
+        window.global::<Theme>().set_dark(false);
     }
 }
 

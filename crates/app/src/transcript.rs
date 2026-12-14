@@ -112,6 +112,44 @@ pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32, f32
     (lines, weights.iter().sum(), least.iter().sum())
 }
 
+/// One tool call as the webapp words it: a verb for its kind, then what it acted on
+/// ("Ran ls -la docs/launch", "Explored src/main.rs").
+pub fn tool_line(title: &str, detail: &str, running: bool, zh: bool) -> String {
+    let name = title.trim().replace(' ', "_");
+    let (past, present, past_zh, present_zh) = match name.as_str() {
+        "terminal" | "execute_code" | "run_command" | "shell" => ("Ran", "Running", "已執行", "執行中"),
+        "read_file" | "list_files" | "search_files" => ("Explored", "Exploring", "已瀏覽", "瀏覽中"),
+        "web_search" | "session_search_recall" => ("Searched", "Searching", "已搜尋", "搜尋中"),
+        "browser_navigate" => ("Opened", "Opening", "已開啟", "開啟中"),
+        "web_extract" => ("Read", "Reading", "已讀取", "讀取中"),
+        "delegate_task" => ("Delegated", "Delegating", "已委派", "委派中"),
+        "vision_analyze" => ("Analyzed", "Analyzing", "已分析", "分析中"),
+        "write_file" | "patch" | "edit_file" | "apply_patch" | "str_replace" => ("Edited", "Editing", "已編輯", "編輯中"),
+        _ => ("", "", "", ""),
+    };
+    // A detail is `key: value` when it came from the arguments; the value is what reads.
+    let detail = detail.trim();
+    let value = match detail.split_once(": ") {
+        Some((key, value)) if !key.is_empty() && !key.contains(' ') && key.len() <= 24 => value,
+        _ => detail,
+    };
+    let value: String = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let verb = match (zh, running) {
+        (false, false) => past,
+        (false, true) => present,
+        (true, false) => past_zh,
+        (true, true) => present_zh,
+    };
+    if verb.is_empty() {
+        // A tool without a verb of its own keeps its label, then what it acted on.
+        if value.is_empty() { title.to_string() } else { format!("{title} {value}") }
+    } else if value.is_empty() {
+        format!("{verb} {title}")
+    } else {
+        format!("{verb} {value}")
+    }
+}
+
 fn tool_output(text: &str) -> String {
     let mut lines = text.lines();
     let shown: Vec<&str> = lines.by_ref().take(TOOL_LINES).collect();
@@ -128,6 +166,8 @@ fn tool_output(text: &str) -> String {
 pub struct Shape {
     /// The very first row of the conversation: no space above it.
     pub first: bool,
+    /// The space above the item's first row, where its place in the turn decides it.
+    pub lead: Option<i32>,
     pub open: bool,
     pub nested: bool,
     pub zh: bool,
@@ -140,7 +180,9 @@ pub fn item_key(item: &Item) -> String {
 /// The rows one transcript item renders as.
 pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
     let lead = |gap: i32, nested_gap: i32| {
-        if shape.first {
+        if let Some(gap) = shape.lead {
+            gap
+        } else if shape.first {
             0
         } else if shape.nested {
             nested_gap
@@ -153,7 +195,16 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
         ItemKind::User => {
             let mut rows = Vec::new();
             if !item.text.is_empty() || item.attachments.is_empty() {
-                rows.push(Row { text: item.text.as_str().into(), key: item_key(item).into(), extra: clock(item.timestamp).into(), ..row(0, lead(30, 30)) });
+                // Clamped to one line on a phone, with a toggle to open it, as the webapp's touch bubble.
+                let long = item.text.contains('\n') || text_width(&item.text, 14.0) > 318.0;
+                rows.push(Row {
+                    text: item.text.as_str().into(),
+                    key: item_key(item).into(),
+                    extra: clock(item.timestamp).into(),
+                    level: i32::from(long),
+                    open: shape.open,
+                    ..row(0, lead(30, 30))
+                });
             }
             // What came with the message: one line each under the bubble, as the webapp has it.
             for reference in &item.attachments {
@@ -177,6 +228,7 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
         ItemKind::Assistant => {
             let mut rows = Vec::new();
             let mut previous_list = false;
+            let mut previous_heading = false;
             // Files the reply hands over (`MEDIA:` lines) become cards where it placed them.
             let blocks: Vec<Result<Block, String>> = media_parts(&item.text)
                 .into_iter()
@@ -189,25 +241,33 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 let block = match block {
                     Ok(block) => block,
                     Err(path) => {
-                        let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
+                        let gap = if rows.is_empty() { lead(28, 20) } else { 12 };
                         // A picture shows itself; anything else is a card to open or save.
                         let kind = if is_picture(&path) { 17 } else { 15 };
                         rows.push(Row { text: file_name(&path).into(), aux: path.into(), ..row(kind, gap) });
                         previous_list = false;
+                        previous_heading = false;
                         continue;
                     }
                 };
-                // 20px under the prompt (`--turn-block-gap`), 12px between blocks.
-                let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
+                // Under the prompt's actions, 12px between blocks, 8px after a heading or a list.
+                let gap = if rows.is_empty() {
+                    lead(28, 20)
+                } else if previous_list || previous_heading {
+                    8
+                } else {
+                    12
+                };
                 let is_list = matches!(block, Block::ListItem { .. });
+                let is_heading = matches!(block, Block::Heading { .. });
                 let r = match block {
                     Block::Paragraph(text) => Row { rich: rich(&text), ..row(1, gap) },
                     Block::Heading { level, text } => {
-                        Row { text: strip_inline(&text).into(), level: level as i32, ..row(2, if rows.is_empty() { gap } else { 18 }) }
+                        Row { text: strip_inline(&text).into(), level: level as i32, ..row(2, if rows.is_empty() { gap } else { 20 }) }
                     }
                     Block::Code { lang, text } => Row { text: text.into(), aux: lang.into(), ..row(3, gap) },
                     Block::ListItem { marker, depth, text } => {
-                        Row { rich: rich(&text), aux: marker.into(), level: depth as i32, ..row(4, if previous_list { 6 } else { gap }) }
+                        Row { rich: rich(&text), aux: marker.into(), level: depth as i32, ..row(4, if previous_list { 2 } else { gap }) }
                     }
                     Block::Quote(text) => Row { rich: rich(&text), ..row(5, gap) },
                     Block::Rule => row(6, gap + 4),
@@ -217,6 +277,7 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                     }
                 };
                 previous_list = is_list;
+                previous_heading = is_heading;
                 rows.push(r);
             }
             if let Some(last) = rows.last_mut() {
@@ -231,24 +292,22 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 (false, false) => "Thought",
                 (false, true) => "已思考",
             };
+            // Folded, the reasoning reads as one line: "Thought" and the start of it.
+            let snippet: String = item.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect();
             vec![Row {
                 text: item.text.trim().into(),
                 aux: label.into(),
+                extra: snippet.into(),
                 busy: item.streaming,
                 key: item_key(item).into(),
                 open: shape.open,
-                ..row(8, lead(14, 4))
+                ..row(8, lead(14, 20))
             }]
         }
         ItemKind::Tool => {
-            let mut detail = item.detail.clone();
-            if let Some(seconds) = item.duration.filter(|s| *s >= 1.0) {
-                let took = elapsed(seconds);
-                detail = if detail.is_empty() { took } else { format!("{detail} · {took}") };
-            }
+            let running = item.status == ToolStatus::Running;
             vec![Row {
-                text: item.title.as_str().into(),
-                aux: detail.into(),
+                text: tool_line(&item.title, &item.detail, running, shape.zh).into(),
                 extra: tool_output(&item.text).into(),
                 level: match item.status {
                     ToolStatus::Running => 0,
@@ -258,7 +317,7 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 busy: item.streaming,
                 key: item_key(item).into(),
                 open: shape.open,
-                ..row(7, lead(8, 4))
+                ..row(7, lead(8, 20))
             }]
         }
         ItemKind::Subagent => {
@@ -279,11 +338,11 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 busy: item.streaming,
                 key: item_key(item).into(),
                 open: shape.open,
-                ..row(14, lead(8, 4))
+                ..row(14, lead(8, 20))
             }]
         }
-        ItemKind::Notice => vec![Row { text: item.text.as_str().into(), ..row(9, lead(18, 8)) }],
-        ItemKind::Error => vec![Row { text: item.text.as_str().into(), ..row(10, lead(14, 8)) }],
+        ItemKind::Notice => vec![Row { text: item.text.as_str().into(), ..row(9, lead(18, 20)) }],
+        ItemKind::Error => vec![Row { text: item.text.as_str().into(), ..row(10, lead(14, 20)) }],
     };
     for r in rows.iter_mut() {
         r.nested = shape.nested;
@@ -370,10 +429,11 @@ fn is_work(kind: ItemKind) -> bool {
 pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) -> Rendered {
     let mut out = Rendered { rows: Vec::new(), stamps: Vec::new(), live_group: false };
     let n = items.len();
-    let push_item = |out: &mut Rendered, cache: &mut Cache, k: usize, nested: bool| {
+    let push_item = |out: &mut Rendered, cache: &mut Cache, k: usize, nested: bool, lead: Option<i32>| {
         let item = &items[k];
         let open = ctx.expanded.contains(&item_key(item));
-        let shape = Shape { first: k == 0 && !nested, open, nested, zh: ctx.zh };
+        let first = k == 0 && !nested;
+        let shape = Shape { first, lead: if first { None } else { lead }, open, nested, zh: ctx.zh };
         for (b, r) in cache.rows(item, revs[k], shape).iter().enumerate() {
             out.stamps.push(stamp((item.id, revs[k], shape, b)));
             out.rows.push(r.clone());
@@ -393,9 +453,8 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         }
         let key = item_key(&items[k]);
         let level = i32::from(end == n);
-        let time = clock(items[k].timestamp);
-        out.stamps.push(stamp((&key, revs[k], "actions", level, &time)));
-        out.rows.push(Row { key: key.as_str().into(), level, extra: time.into(), ..row(13, 4) });
+        out.stamps.push(stamp((&key, revs[k], "actions", level)));
+        out.rows.push(Row { key: key.as_str().into(), level, ..row(13, 0) });
     };
 
     let mut start = 0;
@@ -406,9 +465,11 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
             end += 1;
         }
         let last_work = (start..end).rev().find(|&k| is_work(items[k].kind));
+        // The reply sits under the prompt's actions; every later block keeps its own gap.
+        let after_prompt = |k: usize| if k == start + 1 && items[start].kind == ItemKind::User { Some(28) } else { None };
         let Some(hi) = last_work else {
             for k in start..end {
-                push_item(&mut out, cache, k, false);
+                push_item(&mut out, cache, k, false, after_prompt(k));
             }
             actions(&mut out, start, end);
             start = end;
@@ -417,7 +478,7 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         // The work starts at the first step, or at commentary written before a later step.
         let lo = (start..=hi).find(|&k| is_work(items[k].kind) || items[k].kind == ItemKind::Assistant).unwrap_or(hi);
         for k in start..lo {
-            push_item(&mut out, cache, k, false);
+            push_item(&mut out, cache, k, false, after_prompt(k));
         }
 
         let key = format!("g:{}", items[lo].id);
@@ -459,12 +520,9 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
             };
             (label, String::new())
         };
-        let count = match (tools, ctx.zh) {
-            (0, _) => String::new(),
-            (1, false) => "1 tool".to_string(),
-            (t, false) => format!("{t} tools"),
-            (t, true) => format!("{t} 個工具"),
-        };
+        // The webapp's header names only the time; the steps are one tap away.
+        let _ = tools;
+        let count = String::new();
         let header = Row {
             text: label.as_str().into(),
             aux: detail.as_str().into(),
@@ -482,10 +540,10 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
                 12,
                 if lo == 0 {
                     0
-                } else if lo == start {
-                    14
+                } else if lo == start + 1 && items[start].kind == ItemKind::User {
+                    28
                 } else {
-                    16
+                    20
                 },
             )
         };
@@ -494,11 +552,12 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         out.live_group |= live;
         if open {
             for k in lo..=hi {
-                push_item(&mut out, cache, k, true);
+                push_item(&mut out, cache, k, true, if k == lo { Some(4) } else { None });
             }
         }
         for k in hi + 1..end {
-            push_item(&mut out, cache, k, false);
+            let lead = if k == hi + 1 { Some(if open { 20 } else { 4 }) } else { None };
+            push_item(&mut out, cache, k, false, lead);
         }
         actions(&mut out, hi + 1, end);
         start = end;
@@ -540,7 +599,9 @@ mod tests {
         assert_eq!(kinds, vec![0, 12, 1, 11, 13]);
         assert_eq!(closed.rows[4].level, 1);
         assert!(closed.rows[0].key.starts_with("i:"));
-        assert_eq!(closed.rows[1].extra, "1 tool");
+        assert_eq!(closed.rows[1].extra, "");
+        assert_eq!(closed.rows[1].gap, 28);
+        assert_eq!(closed.rows[2].gap, 4);
         assert_eq!(closed.rows[1].level, 1);
         assert!(!closed.rows[1].open);
         assert!(!closed.live_group);
@@ -551,6 +612,9 @@ mod tests {
         // thinking, the commentary and the tool call appear inside the group
         assert_eq!(kinds, vec![(0, false), (12, false), (8, true), (1, true), (7, true), (1, false), (11, false), (13, false)]);
         assert_eq!(open.rows[2].aux, "Thought");
+        assert_eq!(open.rows[2].extra, "need ls");
+        assert_eq!((open.rows[2].gap, open.rows[3].gap, open.rows[4].gap, open.rows[5].gap), (4, 20, 20, 20));
+        assert_eq!(open.rows[4].text, "Ran ls");
     }
 
     #[test]
@@ -637,6 +701,23 @@ mod tests {
         // The long status wraps down to its longest word; the short column stays as it is.
         assert!(second.least < second.weight);
         assert!((narrowest - (first.least + second.least)).abs() < 0.01);
+    }
+
+    #[test]
+    fn tool_lines_read_like_the_webapp() {
+        assert_eq!(tool_line("terminal", "command: ls -la docs/launch", false, false), "Ran ls -la docs/launch");
+        assert_eq!(tool_line("read file", "README.md", true, false), "Exploring README.md");
+        assert_eq!(tool_line("todo", "", false, false), "todo");
+        assert_eq!(tool_line("web search", "rust slint", false, true), "已搜尋 rust slint");
+    }
+
+    #[test]
+    fn long_prompts_fold_to_one_line() {
+        let mut t = Transcript::new();
+        t.push_user("short");
+        t.push_user(&"a fairly long prompt that goes on ".repeat(4));
+        let r = draw(&t, &HashSet::new(), false);
+        assert_eq!((r.rows[0].level, r.rows[1].level), (0, 1));
     }
 
     #[test]

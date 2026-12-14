@@ -62,7 +62,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: "dark".into(),
-            chat_scale: 1.1,
+            chat_scale: 1.0,
             language: String::new(),
             artwork: 0,
             last_url: String::new(),
@@ -153,7 +153,7 @@ mod tests {
         std::fs::write(dir.join("hermes-mobile.json"), r#"{"settings":{"theme":"light"}}"#).unwrap();
         let store = Store::open(Some(dir.clone()));
         assert_eq!(store.settings().theme, "light");
-        assert_eq!(store.settings().chat_scale, 1.1);
+        assert_eq!(store.settings().chat_scale, 1.0);
         std::fs::write(dir.join("hermes-mobile.json"), "{broken").unwrap();
         assert_eq!(Store::open(Some(dir.clone())).settings().theme, "dark");
         let _ = std::fs::remove_dir_all(&dir);

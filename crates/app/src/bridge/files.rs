@@ -60,7 +60,7 @@ fn text_rows(text: &str, shown: &Shown, zh: bool) -> Vec<Row> {
         row_id: None,
         attachments: Vec::new(),
     };
-    rows_for(&item, Shape { first: true, open: false, nested: false, zh })
+    rows_for(&item, Shape { first: true, lead: None, open: false, nested: false, zh })
 }
 
 impl Ui {

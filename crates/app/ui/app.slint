@@ -6,7 +6,7 @@
 
 import { Theme, Tr } from "theme.slint";
 import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton, Switch } from "widgets.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton, Switch, MenuPanel, MenuItem, MenuSeparator, MenuLabel } from "widgets.slint";
 import { SkillsPage, MemoryPage, ConfigPage, FilesPanel, EditorSheet } from "pages.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
@@ -173,7 +173,9 @@ component SheetAction inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: "Hermes";
-    background: Theme.canvas;
+    // The workspace is the stage edge to edge; the canvas shows only above it, as the webapp's
+    // 6px strip under the window's top.
+    background: App.screen == 2 ? Theme.stage : Theme.canvas;
     default-font-family: Theme.sans;
     default-font-size: 14px;
     preferred-width: 412px;
@@ -184,8 +186,8 @@ export component AppWindow inherits Window {
     property <length> top-inset: self.safe-area-insets.top;
     property <length> bottom-safe: self.safe-area-insets.bottom;
     property <length> bottom-inset: max(self.safe-area-insets.bottom, self.virtual-keyboard-size.height);
-    // The sheet's width in the design: min(20rem, window - 3.5rem).
-    property <length> sheet-width: min(320px, self.width - 56px);
+    // The sheet's width in the webapp at a phone's width: the 80px rail and a 259px panel.
+    property <length> sheet-width: min(340px, self.width - 72px);
     property <bool> search-open: false;
 
     public function scroll-to-bottom() {
@@ -222,8 +224,8 @@ export component AppWindow inherits Window {
             return reject;
         }
 
-        // ---- the launch artwork, behind everything (dark draws it; light keeps its plain canvas) ----
-        if Theme.dark: Image {
+        // ---- the launch artwork, behind starting and signing in (the workspace is plain, as the webapp's) ----
+        if Theme.dark && App.screen != 2: Image {
             x: 0px;
             y: 0px;
             width: root.width;
@@ -249,80 +251,103 @@ export component AppWindow inherits Window {
         // ---- the workspace ----
         Rectangle {
             visible: App.screen == 2;
+            // Under the system's status bar: the canvas, running on into the 6px strip.
+            Rectangle {
+                y: 0px;
+                height: root.top-inset;
+                background: Theme.canvas;
+            }
             VerticalLayout {
                 padding-top: root.top-inset;
                 padding-bottom: root.bottom-inset;
 
-                // The band: menu, title, "+", settings.
-                HorizontalLayout {
-                    height: 48px;
-                    padding-top: 2px;
-                    padding-bottom: 2px;
-                    padding-left: 6px;
-                    padding-right: 6px;
-                    spacing: 0px;
-                    Tile {
-                        icon: @image-url("../assets/icons/menu.svg");
-                        tapped => {
-                            keys.focus();
-                            App.drawer = true;
-                        }
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        height: 44px;
-                        Rectangle {
-                            x: 3px;
-                            width: parent.width - 6px;
-                            height: 34px;
-                            border-radius: 3px;
-                            background: title-touch.pressed ? Theme.chrome-pressed : Theme.chrome;
-                            Text {
-                                x: 12px;
-                                width: parent.width - 24px;
-                                text: App.page == 1 ? Tr.skills : App.page == 2 ? Tr.memory : App.page == 3 ? Tr.config : App.has-session && App.session-title != "" ? App.session-title : Tr.new-chat;
-                                color: Theme.text;
-                                font-size: 14px;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                        }
-                        title-touch := TouchArea {
-                            enabled: App.page == 0 && App.has-session && App.session-id != "";
-                            clicked => {
-                                App.target-id = App.session-id;
-                                App.target-title = App.session-title;
-                                App.target-pinned = App.session-pinned;
-                                App.overlay = 2;
-                            }
-                        }
-                    }
-                    Tile {
-                        icon: @image-url("../assets/icons/plus.svg");
-                        tapped => {
-                            App.show-page(0);
-                            App.new-chat();
-                        }
-                    }
-                    // The right panel: the conversation's working folder, as the webapp's right sidebar.
-                    Tile {
-                        icon: @image-url("../assets/icons/folder.svg");
-                        tapped => {
-                            keys.focus();
-                            App.files-open = true;
-                            App.fs-refresh();
-                        }
-                    }
+                // The canvas strip above the stage.
+                Rectangle {
+                    height: 6px;
+                    background: Theme.canvas;
                 }
 
-                // The stage: a veil over the artwork with the panel's rounded shoulders.
+                // The stage: the chat bar, a hairline, then the conversation and its composer.
                 Rectangle {
                     vertical-stretch: 1;
-                    background: App.has-session ? Theme.stage : Theme.stage-new;
-                    border-top-left-radius: 15px;
-                    border-top-right-radius: 15px;
-                    clip: true;
                     VerticalLayout {
+                        // The chat bar: chats, the title and its menu, the right sidebar, View.
+                        HorizontalLayout {
+                            height: 48px;
+                            padding-top: 2px;
+                            padding-bottom: 2px;
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 4px;
+                            Tile {
+                                icon: @image-url("../assets/icons/menu.svg");
+                                active: App.drawer;
+                                tapped => {
+                                    keys.focus();
+                                    App.drawer = true;
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 3px;
+                                background: title-touch.pressed ? Theme.chrome-pressed : transparent;
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 6px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: App.page == 1 ? Tr.skills : App.page == 2 ? Tr.memory : App.page == 3 ? Tr.config : App.has-session && App.session-title != "" ? App.session-title : Tr.untitled;
+                                        color: Theme.text-2;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon {
+                                            source: @image-url("../assets/icons/chevron-down.svg");
+                                            size: 16px;
+                                            tint: Theme.text-2;
+                                        }
+                                    }
+                                }
+                                title-touch := TouchArea {
+                                    enabled: App.page == 0 && App.has-session && App.session-id != "";
+                                    clicked => {
+                                        App.target-id = App.session-id;
+                                        App.target-title = App.session-title;
+                                        App.target-pinned = App.session-pinned;
+                                        App.overlay = 2;
+                                    }
+                                }
+                            }
+                            // The right sidebar: the conversation's working folder.
+                            Tile {
+                                icon: @image-url("../assets/icons/sidebar-right.svg");
+                                active: App.files-open;
+                                tapped => {
+                                    keys.focus();
+                                    App.files-open = true;
+                                    App.fs-refresh();
+                                }
+                            }
+                            // View: the right sidebar, a new chat, settings.
+                            Tile {
+                                icon: @image-url("../assets/icons/chevron-down.svg");
+                                active: App.overlay == 14;
+                                tapped => {
+                                    keys.focus();
+                                    App.overlay = 14;
+                                }
+                            }
+                        }
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.ink-10;
+                        }
+
                         // Connection trouble is said once, at the top of the stage.
                         if App.phase != 2: Rectangle {
                             height: 28px;
@@ -339,7 +364,7 @@ export component AppWindow inherits Window {
                             flick := Flickable {
                                 VerticalLayout {
                                     alignment: start;
-                                    padding-top: 18px;
+                                    padding-top: 12px;
                                     padding-bottom: 22px;
                                     if App.omitted > 0: Caption {
                                         height: 28px;
@@ -351,23 +376,22 @@ export component AppWindow inherits Window {
                                     }
                                     // The working row under a running turn: full ink, quieted as a whole.
                                     if App.running && !App.live-group: HorizontalLayout {
-                                        padding-top: 18px;
-                                        padding-left: Theme.inset;
-                                        padding-right: Theme.inset;
-                                        spacing: 8px;
+                                        padding-top: 20px;
+                                        padding-left: 28px;
+                                        padding-right: 28px;
+                                        spacing: 6px;
                                         VerticalLayout {
                                             alignment: center;
-                                            Rectangle {
-                                                width: 6px;
-                                                height: 6px;
-                                                background: Theme.brand-ink;
+                                            Spinner {
+                                                size: 12px;
+                                                tint: Theme.text-3;
                                             }
                                         }
                                         Text {
                                             horizontal-stretch: 1;
                                             text: App.status != "" ? App.status : Tr.working + "…";
                                             color: Theme.text-4;
-                                            font-size: Theme.chat-size;
+                                            font-size: 12px;
                                             overflow: elide;
                                         }
                                     }
@@ -381,60 +405,60 @@ export component AppWindow inherits Window {
                                 text: Tr.opening;
                             }
 
-                            // A new chat: the agent greets it, portrait, name and question, as on the desktop.
+                            // A new chat: the greeting, set on the composer's shoulder, as the webapp's.
                             if !App.has-session && !App.loading: VerticalLayout {
-                                alignment: center;
-                                spacing: 14px;
-                                padding: 32px;
-                                HorizontalLayout {
-                                    alignment: center;
-                                    if App.agent-has-avatar: AgentAvatar {
-                                        size: 112px;
-                                        has-avatar: true;
-                                        avatar: App.agent-avatar;
-                                    }
-                                    if !App.agent-has-avatar: Image {
-                                        width: 168px;
-                                        height: 91px;
-                                        source: @image-url("../assets/brand/wing-engraved.png");
-                                        image-fit: contain;
-                                        colorize: Theme.text;
-                                        opacity: 0.5;
-                                    }
-                                }
+                                alignment: end;
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                padding-bottom: 9px;
+                                spacing: 8px;
                                 Text {
-                                    text: App.agent-label;
+                                    text: App.sessions.length + App.pinned.length > 0 ? Tr.welcome-back : Tr.welcome-new;
                                     font-family: Theme.display;
                                     font-weight: 400;
-                                    font-size: 40px;
-                                    letter-spacing: -1px;
+                                    font-size: 30px;
                                     color: Theme.text;
-                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
                                 }
                                 Text {
-                                    text: Tr.work-on-before + App.agent-label + Tr.work-on-after;
-                                    font-family: Theme.mono;
-                                    font-size: 13px;
-                                    color: Theme.text-3;
-                                    horizontal-alignment: center;
+                                    text: Tr.landing-sub;
+                                    font-size: 14px;
+                                    color: Theme.text-2;
                                     wrap: word-wrap;
                                 }
                             }
 
                             // Back to the newest message.
                             if !App.at-bottom && App.has-session: Rectangle {
-                                x: parent.width - 52px;
-                                y: parent.height - 52px;
-                                width: 36px;
-                                height: 36px;
-                                border-radius: 18px;
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height - 44px;
+                                width: down-row.preferred-width + 24px;
+                                height: 32px;
+                                border-radius: 16px;
                                 background: Theme.floating;
                                 border-width: 1px;
-                                border-color: Theme.ink-14;
-                                Icon {
-                                    source: @image-url("../assets/icons/arrow-down.svg");
-                                    size: 16px;
-                                    tint: Theme.text-2;
+                                border-color: Theme.floating-rim;
+                                drop-shadow-blur: 8px;
+                                drop-shadow-offset-y: 2px;
+                                drop-shadow-color: #00000014;
+                                down-row := HorizontalLayout {
+                                    x: 12px;
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon {
+                                            source: @image-url("../assets/icons/arrow-down.svg");
+                                            size: 13px;
+                                            tint: Theme.text-3;
+                                        }
+                                    }
+                                    Text {
+                                        text: Tr.zh ? "捲到底部" : "Scroll to bottom";
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: Theme.text-3;
+                                        vertical-alignment: center;
+                                    }
                                 }
                                 TouchArea {
                                     clicked => {
@@ -792,104 +816,32 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        // The composer card: model row, editor, actions, and the spectrum edge.
+                        // The composer: the webapp's card, prompt row over actions row, the spectrum edge.
                         VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            padding-bottom: 10px;
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 8px;
+                            padding-bottom: 12px;
                             Rectangle {
                                 border-radius: 12px;
+                                border-width: 1px;
+                                border-color: Theme.composer-rim;
                                 background: Theme.composer;
+                                drop-shadow-blur: 2px;
+                                drop-shadow-offset-y: 1px;
+                                drop-shadow-color: #0000000a;
                                 clip: true;
                                 VerticalLayout {
-                                    padding-top: 12px;
-                                    padding-left: 14px;
+                                    padding-top: 11px;
+                                    padding-left: 8px;
                                     padding-right: 8px;
-                                    padding-bottom: 6px;
-                                    spacing: 8px;
-                                    HorizontalLayout {
-                                        height: 24px;
-                                        padding-right: 6px;
-                                        spacing: 6px;
-                                        VerticalLayout {
-                                            alignment: center;
-                                            Icon {
-                                                source: @image-url("../assets/icons/folder.svg");
-                                                size: 14px;
-                                                tint: Theme.text-3;
-                                            }
-                                        }
-                                        Text {
-                                            text: App.workspace != "" ? App.workspace : App.host;
-                                            color: Theme.text-3;
-                                            font-size: 13px;
-                                            vertical-alignment: center;
-                                            overflow: elide;
-                                        }
-                                        Rectangle {
-                                            horizontal-stretch: 1;
-                                        }
-                                        model-pick := Rectangle {
-                                            min-width: 44px;
-                                            HorizontalLayout {
-                                                spacing: 4px;
-                                                Text {
-                                                    text: App.model-label != "" ? App.model-label : Tr.model;
-                                                    color: Theme.text;
-                                                    font-size: 13px;
-                                                    vertical-alignment: center;
-                                                    overflow: elide;
-                                                }
-                                                VerticalLayout {
-                                                    alignment: center;
-                                                    Icon {
-                                                        source: @image-url("../assets/icons/chevron-down.svg");
-                                                        size: 14px;
-                                                        tint: Theme.text-3;
-                                                    }
-                                                }
-                                            }
-                                            TouchArea {
-                                                clicked => {
-                                                    keys.focus();
-                                                    App.load-models();
-                                                    App.overlay = 1;
-                                                }
-                                            }
-                                        }
-                                        // The reasoning pill: the level's short word and a caret, as the webapp's.
-                                        if App.reasoning-visible: Rectangle {
-                                            width: effort-row.preferred-width + 10px;
-                                            effort-row := HorizontalLayout {
-                                                x: 10px;
-                                                spacing: 3px;
-                                                Text {
-                                                    text: App.reasoning-label;
-                                                    color: Theme.text-3;
-                                                    font-size: 13px;
-                                                    vertical-alignment: center;
-                                                }
-                                                VerticalLayout {
-                                                    alignment: center;
-                                                    Icon {
-                                                        source: @image-url("../assets/icons/chevron-down.svg");
-                                                        size: 14px;
-                                                        tint: Theme.text-4;
-                                                    }
-                                                }
-                                            }
-                                            TouchArea {
-                                                clicked => {
-                                                    keys.focus();
-                                                    App.overlay = 8;
-                                                }
-                                            }
-                                        }
-                                    }
-
+                                    padding-bottom: 10px;
+                                    spacing: 2px;
                                     // What goes with the message.
                                     if App.attachments.length > 0: HorizontalLayout {
                                         alignment: start;
+                                        padding-left: 4px;
+                                        padding-bottom: 6px;
                                         spacing: 8px;
                                         for a in App.attachments: Rectangle {
                                             width: a.is-file ? 150px : 56px;
@@ -947,23 +899,25 @@ export component AppWindow inherits Window {
                                         }
                                     }
 
+
+                                    // The prompt: one 44px row that grows with what is typed.
                                     Rectangle {
-                                        height: editor.height;
+                                        height: max(44px, editor.height + 22px);
                                         Text {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: parent.width - 6px;
+                                            x: 4px;
+                                            y: 11px;
+                                            width: parent.width - 8px;
                                             visible: App.draft == "";
                                             text: Tr.ask-before + App.agent-label + Tr.ask-after;
                                             color: Theme.text-3;
-                                            font-size: 16px;
+                                            font-size: 15px;
                                             overflow: elide;
                                         }
                                         editor := Flickable {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: parent.width - 6px;
-                                            height: min(max(input.preferred-height, 24px), 132px);
+                                            x: 4px;
+                                            y: 11px;
+                                            width: parent.width - 8px;
+                                            height: min(max(input.preferred-height, 22px), 132px);
                                             content-width: self.width;
                                             content-height: max(self.height, input.preferred-height);
                                             input := TextInput {
@@ -977,31 +931,32 @@ export component AppWindow inherits Window {
                                                     App.draft-edited(self.text);
                                                 }
                                                 wrap: word-wrap;
-                                                font-size: 16px;
+                                                font-size: 15px;
                                                 color: Theme.text;
                                                 selection-background-color: Theme.brand;
                                                 selection-foreground-color: Theme.on-brand;
                                                 cursor-position-changed(position) => {
                                                     if (position.y + editor.content-y < 0px) {
                                                         editor.content-y = -position.y;
-                                                    } else if (position.y + editor.content-y > editor.height - 24px) {
-                                                        editor.content-y = editor.height - position.y - 24px;
+                                                    } else if (position.y + editor.content-y > editor.height - 22px) {
+                                                        editor.content-y = editor.height - position.y - 22px;
                                                     }
                                                 }
                                             }
                                         }
                                     }
 
+                                    // The actions: attach, then the model, more, and the one round control.
                                     HorizontalLayout {
-                                        height: 40px;
-                                        spacing: 4px;
+                                        height: 44px;
+                                        spacing: 2px;
                                         if !App.editing: Rectangle {
-                                            width: 40px;
-                                            border-radius: 3px;
+                                            width: 44px;
+                                            border-radius: 10px;
                                             background: plus-touch.pressed ? Theme.ink-7 : transparent;
                                             Icon {
                                                 source: @image-url("../assets/icons/plus.svg");
-                                                size: 18px;
+                                                size: 23px;
                                                 tint: Theme.text-2;
                                             }
                                             plus-touch := TouchArea {
@@ -1014,68 +969,94 @@ export component AppWindow inherits Window {
                                         Rectangle {
                                             horizontal-stretch: 1;
                                         }
-                                        if App.running: Rectangle {
-                                            width: stop-row.preferred-width;
-                                            border-radius: 3px;
-                                            background: stop-touch.pressed ? Theme.ink-7 : transparent;
-                                            stop-row := HorizontalLayout {
-                                                padding-left: 10px;
-                                                padding-right: 10px;
-                                                spacing: 8px;
-                                                VerticalLayout {
-                                                    alignment: center;
-                                                    Rectangle {
-                                                        width: 22px;
-                                                        height: 22px;
-                                                        border-radius: 11px;
-                                                        background: Theme.ink-90;
-                                                        Rectangle {
-                                                            width: 8px;
-                                                            height: 8px;
-                                                            border-radius: 1px;
-                                                            background: Theme.composer;
-                                                        }
-                                                    }
-                                                }
-                                                Text {
-                                                    text: Tr.stop;
-                                                    color: Theme.text;
-                                                    font-size: 14px;
-                                                    vertical-alignment: center;
-                                                }
-                                            }
-                                            stop-touch := TouchArea {
-                                                clicked => {
-                                                    App.stop();
-                                                }
-                                            }
-                                        }
+                                        // The model pill: its name and a quiet caret.
                                         Rectangle {
-                                            width: send-row.preferred-width;
-                                            border-radius: 3px;
-                                            background: send-touch.pressed && App.draft != "" ? Theme.ink-7 : transparent;
-                                            send-row := HorizontalLayout {
+                                            width: min(model-row.preferred-width, 170px);
+                                            border-radius: 8px;
+                                            background: model-touch.pressed ? Theme.ink-7 : transparent;
+                                            model-row := HorizontalLayout {
                                                 padding-left: 10px;
-                                                padding-right: 10px;
+                                                padding-right: 6px;
                                                 spacing: 6px;
                                                 Text {
-                                                    text: App.editing ? Tr.save : App.running ? Tr.queue-send : Tr.send;
-                                                    color: App.draft != "" || App.attachments.length > 0 ? Theme.text : Theme.text-chrome;
+                                                    text: App.model-label != "" ? App.model-label : Tr.model;
+                                                    color: Theme.ink-90;
                                                     font-size: 14px;
+                                                    font-weight: 600;
                                                     vertical-alignment: center;
+                                                    overflow: elide;
                                                 }
                                                 VerticalLayout {
                                                     alignment: center;
                                                     Icon {
-                                                        source: @image-url("../assets/icons/corner-down-left.svg");
-                                                        size: 15px;
-                                                        tint: App.draft != "" || App.attachments.length > 0 ? Theme.text : Theme.text-chrome;
+                                                        source: @image-url("../assets/icons/chevron-down.svg");
+                                                        size: 10px;
+                                                        tint: Theme.ink-90;
+                                                        opacity: 0.5;
                                                     }
                                                 }
                                             }
-                                            send-touch := TouchArea {
+                                            model-touch := TouchArea {
                                                 clicked => {
-                                                    if (App.editing && App.draft != "") {
+                                                    keys.focus();
+                                                    App.load-models();
+                                                    App.overlay = 1;
+                                                }
+                                            }
+                                        }
+                                        // More options: change the model, the reasoning effort.
+                                        more-button := Rectangle {
+                                            width: 44px;
+                                            border-radius: 10px;
+                                            background: more-touch.pressed || App.overlay == 13 || App.overlay == 8 ? Theme.ink-7 : transparent;
+                                            Icon {
+                                                source: @image-url("../assets/icons/ellipsis.svg");
+                                                size: 16px;
+                                                tint: Theme.text-3;
+                                            }
+                                            more-touch := TouchArea {
+                                                clicked => {
+                                                    keys.focus();
+                                                    App.overlay = 13;
+                                                }
+                                            }
+                                        }
+                                        // While a turn runs, what is typed can wait in the queue.
+                                        if App.running && (App.draft != "" || App.attachments.length > 0) && !App.editing: Rectangle {
+                                            width: 44px;
+                                            border-radius: 10px;
+                                            background: queue-touch.pressed ? Theme.ink-7 : transparent;
+                                            Icon {
+                                                source: @image-url("../assets/icons/layers.svg");
+                                                size: 14px;
+                                                tint: Theme.text-3;
+                                            }
+                                            queue-touch := TouchArea {
+                                                clicked => {
+                                                    App.send(App.draft);
+                                                    App.draft = "";
+                                                    editor.content-y = 0px;
+                                                }
+                                            }
+                                        }
+                                        // The round control: stop a running turn, send, or (empty) the talk glyph.
+                                        Rectangle {
+                                            width: 44px;
+                                            height: 44px;
+                                            border-radius: 22px;
+                                            background: cta-touch.pressed ? Theme.text : Theme.cta;
+                                            Icon {
+                                                source: App.running && !App.editing ? @image-url("../assets/icons/stop.svg")
+                                                    : App.draft != "" || App.attachments.length > 0 || App.editing ? @image-url("../assets/icons/arrow-up.svg")
+                                                    : @image-url("../assets/icons/audio-waveform.svg");
+                                                size: App.running || App.draft == "" ? 14px : 16px;
+                                                tint: Theme.cta-ink;
+                                            }
+                                            cta-touch := TouchArea {
+                                                clicked => {
+                                                    if (App.running && !App.editing) {
+                                                        App.stop();
+                                                    } else if (App.editing && App.draft != "") {
                                                         App.send-edit(App.draft);
                                                         App.draft = "";
                                                         editor.content-y = 0px;
@@ -1083,6 +1064,8 @@ export component AppWindow inherits Window {
                                                         App.send(App.draft);
                                                         App.draft = "";
                                                         editor.content-y = 0px;
+                                                    } else {
+                                                        input.focus();
                                                     }
                                                 }
                                             }
@@ -1095,10 +1078,14 @@ export component AppWindow inherits Window {
                                     y: parent.height - 2px;
                                     width: parent.width;
                                     height: 2px;
-                                    opacity: input.has-focus ? 0.9 : 0.4;
+                                    opacity: input.has-focus ? 0.9 : Theme.dark ? 0.16 : 0.4;
                                     background: @linear-gradient(90deg, #0000f2 0%, #aa1515 84%, #ddd61c 100%);
                                 }
                             }
+                        }
+                        // A new chat holds the composer near the middle, under its greeting.
+                        if !App.has-session && !App.loading: Rectangle {
+                            vertical-stretch: 0.88;
                         }
                     }
                 }
@@ -1366,137 +1353,161 @@ export component AppWindow inherits Window {
         }
 
         Rectangle {
-            x: App.drawer ? 0px : -root.sheet-width - 4px;
+            x: App.drawer ? 0px : -root.sheet-width - 24px;
             y: 0px;
             width: root.sheet-width;
             height: root.height;
             background: Theme.sidebar;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: Theme.dark ? #00000080 : #00000014;
             animate x {
                 duration: 240ms;
                 easing: ease-out;
             }
             TouchArea { }
-            Rectangle {
-                x: parent.width - 1px;
-                width: 1px;
-                background: Theme.ink-10;
-            }
             HorizontalLayout {
-            // The rail: where the webapp's left icon column goes.
-            VerticalLayout {
-                width: 56px;
-                padding-top: root.top-inset + 12px;
-                padding-bottom: root.bottom-safe + 8px;
-                spacing: 2px;
-                RailButton {
-                    icon: @image-url("../assets/icons/message-square.svg");
-                    label: Tr.chats-nav;
-                    selected: App.page == 0;
-                    tapped => {
-                        App.show-page(0);
-                    }
-                }
-                RailButton {
-                    icon: @image-url("../assets/icons/zap.svg");
-                    label: Tr.skills;
-                    selected: App.page == 1;
-                    tapped => {
-                        App.show-page(1);
-                        App.drawer = false;
-                    }
-                }
-                RailButton {
-                    icon: @image-url("../assets/icons/brain.svg");
-                    label: Tr.memory;
-                    selected: App.page == 2;
-                    tapped => {
-                        App.show-page(2);
-                        App.drawer = false;
-                    }
-                }
-                RailButton {
-                    icon: @image-url("../assets/icons/file-text.svg");
-                    label: Tr.config;
-                    selected: App.page == 3;
-                    tapped => {
-                        App.show-page(3);
-                        App.drawer = false;
-                    }
-                }
-                RailButton {
-                    icon: @image-url("../assets/icons/folder.svg");
-                    label: Tr.files;
-                    tapped => {
-                        App.drawer = false;
-                        App.files-open = true;
-                        App.fs-refresh();
-                    }
-                }
+                // The global rail: the wing badge, then the destinations; settings at the foot.
                 Rectangle {
-                    vertical-stretch: 1;
-                }
-                RailButton {
-                    icon: @image-url("../assets/icons/settings.svg");
-                    label: Tr.settings;
-                    tapped => {
-                        App.drawer = false;
-                        App.overlay = 5;
-                    }
-                }
-            }
-            Rectangle {
-                width: 1px;
-                background: Theme.ink-10;
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                padding-top: root.top-inset;
-                padding-bottom: root.bottom-safe;
-
-                HorizontalLayout {
-                    padding-top: 16px;
-                    padding-left: 16px;
-                    padding-right: 8px;
-                    padding-bottom: 12px;
-                    Wordmark { }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    Tile {
-                        icon: root.search-open ? @image-url("../assets/icons/x.svg") : @image-url("../assets/icons/search.svg");
-                        tapped => {
-                            root.search-open = !root.search-open;
-                            if (!root.search-open && App.query != "") {
-                                App.query = "";
-                                App.search("");
+                    width: 80px;
+                    background: Theme.rail;
+                    VerticalLayout {
+                        padding-top: root.top-inset + 22px;
+                        padding-bottom: root.bottom-safe + 16px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: center;
+                            padding-bottom: 6px;
+                            Rectangle {
+                                width: 20px;
+                                height: 28px;
+                                border-radius: 2px;
+                                background: Theme.brand;
+                                clip: true;
+                                Image {
+                                    width: 12px;
+                                    height: 24px;
+                                    source: @image-url("../assets/brand/wing-badge.png");
+                                    image-fit: contain;
+                                }
+                            }
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/message.svg");
+                            label: Tr.chats-nav;
+                            selected: App.page == 0;
+                            tapped => {
+                                App.show-page(0);
+                            }
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/circle-square.svg");
+                            label: Tr.skills;
+                            selected: App.page == 1;
+                            tapped => {
+                                App.show-page(1);
+                                App.drawer = false;
+                            }
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/lightbulb.svg");
+                            label: Tr.memory;
+                            selected: App.page == 2;
+                            tapped => {
+                                App.show-page(2);
+                                App.drawer = false;
+                            }
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/sliders-horizontal.svg");
+                            label: Tr.config;
+                            selected: App.page == 3;
+                            tapped => {
+                                App.show-page(3);
+                                App.drawer = false;
+                            }
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/file.svg");
+                            label: Tr.files;
+                            tapped => {
+                                App.drawer = false;
+                                App.files-open = true;
+                                App.fs-refresh();
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                        RailButton {
+                            icon: @image-url("../assets/icons/settings.svg");
+                            label: Tr.settings;
+                            tapped => {
+                                App.drawer = false;
+                                App.overlay = 5;
                             }
                         }
                     }
                 }
 
-                if root.search-open: HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-bottom: 10px;
-                    Field {
-                        text <=> App.query;
-                        placeholder: Tr.search;
-                        edited => {
-                            App.search(App.query);
+                // The Chats panel.
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    padding-top: root.top-inset + 6px;
+                    padding-bottom: root.bottom-safe;
+                    padding-left: 10px;
+                    padding-right: 10px;
+
+                    HorizontalLayout {
+                        padding-top: 16px;
+                        padding-left: 6px;
+                        padding-bottom: 16px;
+                        spacing: 4px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Tr.chats;
+                            font-family: Theme.display;
+                            font-size: 24px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 44px;
+                            height: 44px;
+                            border-radius: 3px;
+                            background: search-touch.pressed || root.search-open ? Theme.ink-7 : Theme.ink-2;
+                            Icon {
+                                source: root.search-open ? @image-url("../assets/icons/x.svg") : @image-url("../assets/icons/search.svg");
+                                size: 16px;
+                                tint: Theme.text-2;
+                            }
+                            search-touch := TouchArea {
+                                clicked => {
+                                    root.search-open = !root.search-open;
+                                    if (!root.search-open && App.query != "") {
+                                        App.query = "";
+                                        App.search("");
+                                    }
+                                }
+                            }
                         }
                     }
-                }
 
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-bottom: 8px;
+                    if root.search-open: HorizontalLayout {
+                        padding-bottom: 10px;
+                        Field {
+                            text <=> App.query;
+                            placeholder: Tr.search;
+                            edited => {
+                                App.search(App.query);
+                            }
+                        }
+                    }
+
                     Rectangle {
-                        height: Theme.touch;
+                        height: 44px;
                         border-radius: 3px;
-                        border-width: 1px;
-                        border-color: Theme.ink-10;
-                        background: new-touch.pressed ? Theme.ink-10 : Theme.ink-5;
+                        background: new-touch.pressed ? Theme.ink-7 : Theme.ink-2;
                         HorizontalLayout {
                             padding-left: 12px;
                             padding-right: 12px;
@@ -1504,8 +1515,9 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 Icon {
-                                    source: @image-url("../assets/icons/message-square.svg");
+                                    source: @image-url("../assets/icons/message.svg");
                                     size: 16px;
+                                    tint: Theme.text;
                                 }
                             }
                             Text {
@@ -1513,107 +1525,155 @@ export component AppWindow inherits Window {
                                 text: Tr.new-chat;
                                 color: Theme.text;
                                 font-size: 14px;
-                                font-weight: 600;
                                 vertical-alignment: center;
                             }
                         }
                         new-touch := TouchArea {
                             clicked => {
+                                App.show-page(0);
                                 App.new-chat();
                                 App.drawer = false;
                             }
                         }
                     }
-                }
 
-                Flickable {
-                    vertical-stretch: 1;
-                    VerticalLayout {
-                        alignment: start;
-                        padding-left: 6px;
-                        padding-right: 6px;
-                        padding-bottom: 16px;
+                    Flickable {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            padding-top: 12px;
+                            padding-bottom: 16px;
 
-                        if App.pinned.length > 0: HorizontalLayout {
-                            height: 34px;
-                            padding-left: 10px;
-                            Caption {
-                                text: Tr.pinned;
-                                font-size: 13px;
-                                horizontal-alignment: left;
-                            }
-                        }
-                        for chat in App.pinned: SessionRow {
-                            entry: chat;
-                            strong: true;
-                            selected: chat.id == App.session-id;
-                            tapped => {
-                                App.open-session(chat.id);
-                                App.drawer = false;
-                            }
-                            held => {
-                                App.target-id = chat.id;
-                                App.target-title = chat.title;
-                                App.target-pinned = true;
-                                App.overlay = 2;
-                            }
-                        }
-
-                        HorizontalLayout {
-                            height: 34px;
-                            padding-left: 10px;
-                            Caption {
-                                text: Tr.chats;
-                                font-size: 13px;
-                                horizontal-alignment: left;
-                            }
-                        }
-
-                        // The machine card and, inside it, the agent's brand card and its chats.
-                        Rectangle {
-                            border-radius: 12px;
-                            background: Theme.ink-2;
-                            VerticalLayout {
-                                padding: 5px;
-                                HorizontalLayout {
-                                    height: 40px;
-                                    padding-left: 10px;
-                                    padding-right: 10px;
-                                    spacing: 10px;
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Rectangle {
-                                            width: 5px;
-                                            height: 5px;
-                                            border-radius: 2.5px;
-                                            background: App.phase == 2 ? Theme.online : Theme.pending;
+                            // Agents, with how many there are.
+                            HorizontalLayout {
+                                height: 52px;
+                                padding-left: 6px;
+                                padding-right: 4px;
+                                padding-top: 10px;
+                                spacing: 8px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: Tr.agents-label;
+                                    color: Theme.text-4;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: max(23px, count-label.preferred-width + 16px);
+                                        height: 20px;
+                                        border-radius: 10px;
+                                        background: Theme.dark ? #0000f240 : #0000f21a;
+                                        count-label := Text {
+                                            text: "\{max(1, App.agents.length)}";
+                                            color: Theme.brand-ink;
+                                            font-size: 12px;
+                                            font-weight: 600;
                                         }
-                                    }
-                                    Text {
-                                        horizontal-stretch: 1;
-                                        text: App.host;
-                                        color: Theme.text;
-                                        font-size: 14px;
-                                        font-weight: 600;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                    Caption {
-                                        text: App.phase == 2 ? Tr.connected : App.phase == 3 ? Tr.reconnecting : Tr.connecting;
-                                        color: App.phase == 2 ? Theme.online : Theme.pending;
-                                        font-size: 10.5px;
                                     }
                                 }
-                                for agent in App.agents: VerticalLayout {
-                                    padding-bottom: 4px;
-                                    AgentCard {
-                                        agent: agent;
-                                        tapped => {
-                                            App.select-agent(agent.name);
+                            }
+
+                            if App.pinned.length > 0: HorizontalLayout {
+                                height: 30px;
+                                padding-left: 6px;
+                                Text {
+                                    text: Tr.pinned;
+                                    color: Theme.text-4;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            for chat in App.pinned: SessionRow {
+                                entry: chat;
+                                strong: true;
+                                selected: chat.id == App.session-id;
+                                tapped => {
+                                    App.open-session(chat.id);
+                                    App.drawer = false;
+                                }
+                                held => {
+                                    App.target-id = chat.id;
+                                    App.target-title = chat.title;
+                                    App.target-pinned = true;
+                                    App.overlay = 2;
+                                }
+                            }
+
+                            // The machine, and inside it the agents and the picked one's chats.
+                            Rectangle {
+                                border-radius: 12px;
+                                background: Theme.ink-2;
+                                VerticalLayout {
+                                    padding-left: 6px;
+                                    padding-right: 6px;
+                                    padding-bottom: 6px;
+                                    HorizontalLayout {
+                                        height: 44px;
+                                        padding-left: 6px;
+                                        padding-right: 4px;
+                                        spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 6px;
+                                                height: 6px;
+                                                border-radius: 3px;
+                                                background: App.phase == 2 ? Theme.online : Theme.pending;
+                                            }
+                                        }
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: App.host;
+                                            color: Theme.text;
+                                            font-size: 14px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        if App.phase != 2: Text {
+                                            text: App.phase == 3 ? Tr.reconnecting : Tr.connecting;
+                                            color: Theme.pending;
+                                            font-size: 11px;
+                                            vertical-alignment: center;
                                         }
                                     }
-                                    if agent.selected: VerticalLayout {
-                                        padding-top: 4px;
+                                    for agent in App.agents: VerticalLayout {
+                                        padding-bottom: 6px;
+                                        AgentCard {
+                                            agent: agent;
+                                            tapped => {
+                                                App.select-agent(agent.name);
+                                            }
+                                        }
+                                        if agent.selected: VerticalLayout {
+                                            padding-top: 6px;
+                                            for chat in App.sessions: SessionRow {
+                                                entry: chat;
+                                                selected: chat.id == App.session-id;
+                                                tapped => {
+                                                    App.open-session(chat.id);
+                                                    App.drawer = false;
+                                                }
+                                                held => {
+                                                    App.target-id = chat.id;
+                                                    App.target-title = chat.title;
+                                                    App.target-pinned = false;
+                                                    App.overlay = 2;
+                                                }
+                                            }
+                                            if App.sessions.length == 0 && App.pinned.length == 0: Text {
+                                                height: 48px;
+                                                text: App.query != "" ? Tr.no-results : Tr.no-chats;
+                                                color: Theme.text-4;
+                                                font-size: 13px;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                    // A gateway without an agents list: its one agent's chats.
+                                    if App.agents.length == 0: VerticalLayout {
                                         for chat in App.sessions: SessionRow {
                                             entry: chat;
                                             selected: chat.id == App.session-id;
@@ -1638,63 +1698,10 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
-                                // A gateway without an agents list: its one agent's chats.
-                                if App.agents.length == 0: VerticalLayout {
-                                    for chat in App.sessions: SessionRow {
-                                        entry: chat;
-                                        selected: chat.id == App.session-id;
-                                        tapped => {
-                                            App.open-session(chat.id);
-                                            App.drawer = false;
-                                        }
-                                        held => {
-                                            App.target-id = chat.id;
-                                            App.target-title = chat.title;
-                                            App.target-pinned = false;
-                                            App.overlay = 2;
-                                        }
-                                    }
-                                    if App.sessions.length == 0 && App.pinned.length == 0: Text {
-                                        height: 48px;
-                                        text: App.query != "" ? Tr.no-results : Tr.no-chats;
-                                        color: Theme.text-4;
-                                        font-size: 13px;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                    }
-                                }
                             }
                         }
                     }
                 }
-
-                Rectangle {
-                    height: 1px;
-                    background: Theme.ink-10;
-                }
-                HorizontalLayout {
-                    height: 52px;
-                    padding-left: 16px;
-                    padding-right: 8px;
-                    spacing: 10px;
-                    VerticalLayout {
-                        alignment: center;
-                        Icon {
-                            source: @image-url("../assets/icons/server.svg");
-                            size: 16px;
-                            tint: Theme.text-3;
-                        }
-                    }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: App.server-version != "" ? "Hermes Agent " + App.server-version : "Hermes Agent";
-                        color: Theme.text-3;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-            }
             }
         }
 
@@ -1736,7 +1743,7 @@ export component AppWindow inherits Window {
         }
 
         // ---- floating layers: one scrim, then whichever sheet or dialog is open ----
-        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8 || App.overlay == 11: Rectangle {
+        if (App.overlay >= 2 && App.overlay <= 4) || App.overlay == 11: Rectangle {
             background: Theme.scrim;
             TouchArea {
                 clicked => {
@@ -1745,63 +1752,87 @@ export component AppWindow inherits Window {
             }
         }
 
-        // The model picker: the opaque floating fill with a 14% rim.
+        // Menus drop over the page without dimming it; a tap outside closes them.
+        if App.overlay == 6 || App.overlay == 8 || App.overlay == 13 || App.overlay == 14: TouchArea {
+            clicked => {
+                App.overlay = 0;
+            }
+        }
+
+        // Switch model: the webapp's dialog, the whole window on a phone.
         if App.overlay == 1: Rectangle {
-            x: 0px;
-            y: root.height - self.height;
-            width: root.width;
-            height: min(root.height * 0.72, 560px);
-            background: Theme.floating;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.ink-14;
-            clip: true;
+            background: Theme.elevated;
             TouchArea { }
             VerticalLayout {
-                padding-top: 8px;
-                padding-bottom: root.bottom-safe + 8px;
-                HorizontalLayout {
-                    height: 52px;
-                    padding-left: 18px;
-                    padding-right: 8px;
-                    Text {
-                        horizontal-stretch: 1;
-                        text: Tr.model;
-                        font-family: Theme.display;
-                        font-weight: 300;
-                        font-size: 24px;
-                        letter-spacing: -1px;
-                        color: Theme.text;
-                        vertical-alignment: center;
-                    }
-                    Tile {
-                        icon: @image-url("../assets/icons/x.svg");
-                        tapped => {
-                            App.overlay = 0;
+                padding-top: root.top-inset;
+                padding-bottom: root.bottom-safe;
+                Rectangle {
+                    height: 82px;
+                    VerticalLayout {
+                        padding-top: 12px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 4px;
+                        Text {
+                            text: Tr.switch-model;
+                            font-family: Theme.display;
+                            font-size: 30px;
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: Tr.current-model + (App.model-label != "" ? App.model-label : "—");
+                            font-family: Theme.mono;
+                            font-size: 14px;
+                            color: Theme.text-3;
+                            horizontal-alignment: center;
+                            overflow: elide;
                         }
                     }
+                    Rectangle {
+                        x: parent.width - 54px;
+                        y: 10px;
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 3px;
+                        background: close-model.pressed ? Theme.ink-7 : transparent;
+                        Icon {
+                            source: @image-url("../assets/icons/x.svg");
+                            size: 16px;
+                            tint: Theme.text-3;
+                        }
+                        close-model := TouchArea {
+                            clicked => {
+                                App.overlay = 0;
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
                 }
                 Flickable {
                     vertical-stretch: 1;
                     VerticalLayout {
                         alignment: start;
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding: 4px;
+                        padding-top: 8px;
                         for entry in App.models: Rectangle {
-                            height: entry.header ? 34px : Theme.touch;
-                            border-radius: 6px;
-                            background: !entry.header && model-touch.pressed ? Theme.ink-7 : entry.current ? Theme.brand-selected : transparent;
+                            height: entry.header ? 30px : Theme.touch;
+                            border-radius: 3px;
+                            background: !entry.header && model-touch.pressed ? Theme.ink-10 : !entry.header && entry.current ? Theme.ink-5 : transparent;
                             HorizontalLayout {
-                                padding-left: 10px;
+                                padding-left: entry.header ? 10px : 10px;
                                 padding-right: 10px;
                                 spacing: 8px;
                                 Text {
                                     horizontal-stretch: 1;
                                     text: entry.label;
-                                    color: entry.header ? Theme.text-4 : Theme.text;
-                                    font-family: entry.header ? Theme.mono : Theme.sans;
+                                    color: entry.header ? Theme.text-3 : Theme.text;
+                                    font-family: Theme.mono;
                                     font-size: entry.header ? 12px : 14px;
+                                    letter-spacing: entry.header ? 0.6px : 0px;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -1810,8 +1841,8 @@ export component AppWindow inherits Window {
                                     Icon {
                                         visible: entry.current;
                                         source: @image-url("../assets/icons/check.svg");
-                                        size: 16px;
-                                        tint: Theme.brand-ink;
+                                        size: 12px;
+                                        tint: Theme.text;
                                     }
                                 }
                             }
@@ -1823,180 +1854,207 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if App.models.length == 0: Caption {
+                        if App.models.length == 0: Spinner {
                             height: 64px;
-                            text: "…";
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 64px;
+                    background: Theme.stage;
+                    HorizontalLayout {
+                        alignment: end;
+                        padding-top: 8px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-bottom: 12px;
+                        Rectangle {
+                            width: cancel-model-label.preferred-width + 32px;
+                            border-radius: 3px;
+                            border-width: 1px;
+                            border-color: Theme.stroke-field;
+                            background: cancel-model.pressed ? Theme.ink-10 : Theme.ink-4;
+                            cancel-model-label := Text {
+                                text: Tr.cancel;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+                            cancel-model := TouchArea {
+                                clicked => {
+                                    App.overlay = 0;
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // What can be done with one message.
-        if App.overlay == 6: Rectangle {
-            x: 0px;
-            y: root.height - self.height;
-            width: root.width;
-            height: message-actions.preferred-height;
-            background: Theme.elevated;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.ink-10;
-            TouchArea { }
-            message-actions := VerticalLayout {
-                padding: 10px;
-                padding-bottom: root.bottom-safe + 12px;
-                spacing: 2px;
-                SheetAction {
-                    icon: @image-url("../assets/icons/copy.svg");
-                    label: Tr.copy;
-                    tapped => {
-                        App.copy-item(App.menu-key);
-                        App.overlay = 0;
-                    }
+        // What can be done with one message: a menu over the composer.
+        if App.overlay == 6: MenuPanel {
+            x: 8px;
+            width: root.width - 32px;
+            y: more-button.absolute-position.y - 4px - self.height;
+            MenuItem {
+                icon: @image-url("../assets/icons/copy.svg");
+                label: Tr.copy;
+                tapped => {
+                    App.copy-item(App.menu-key);
+                    App.overlay = 0;
                 }
-                SheetAction {
-                    icon: @image-url("../assets/icons/pencil.svg");
-                    label: Tr.edit;
-                    tapped => {
-                        App.begin-edit(App.menu-key);
-                        App.overlay = 0;
-                        input.focus();
-                    }
+            }
+            if !App.menu-reply: MenuItem {
+                icon: @image-url("../assets/icons/pencil.svg");
+                label: Tr.edit;
+                tapped => {
+                    App.begin-edit(App.menu-key);
+                    App.overlay = 0;
+                    input.focus();
+                }
+            }
+            if App.menu-reply && App.menu-retry: MenuItem {
+                icon: @image-url("../assets/icons/refresh-cw.svg");
+                label: Tr.retry;
+                tapped => {
+                    App.retry();
+                    App.overlay = 0;
                 }
             }
         }
 
-        // The reasoning level.
-        if App.overlay == 8: Rectangle {
-            x: 0px;
-            y: root.height - self.height;
-            width: root.width;
-            height: effort-list.preferred-height;
-            background: Theme.floating;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.ink-14;
-            TouchArea { }
-            effort-list := VerticalLayout {
-                padding: 8px;
-                padding-bottom: root.bottom-safe + 12px;
+        // The composer's ⋯ menu: the model and the reasoning effort, folded as on a phone.
+        if App.overlay == 13 || App.overlay == 8: MenuPanel {
+            x: 8px;
+            width: root.width - 32px;
+            y: more-button.absolute-position.y - 4px - self.height;
+            MenuItem {
+                icon: @image-url("../assets/icons/cpu.svg");
+                label: Tr.change-model;
+                tapped => {
+                    App.load-models();
+                    App.overlay = 1;
+                }
+            }
+            if App.reasoning-visible: MenuSeparator { }
+            if App.reasoning-visible: MenuItem {
+                icon: @image-url("../assets/icons/brain.svg");
+                label: Tr.effort;
+                submenu: true;
+                highlighted: App.overlay == 8;
+                tapped => {
+                    App.overlay = 8;
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                icon: @image-url("../assets/icons/sidebar-right.svg");
+                label: Tr.workspace-files;
+                tapped => {
+                    App.overlay = 0;
+                    App.files-open = true;
+                    App.fs-refresh();
+                }
+            }
+        }
+
+        // View: the right sidebar, a new chat, settings.
+        if App.overlay == 14: MenuPanel {
+            x: root.width - 8px - self.width;
+            y: root.top-inset + 60px;
+            width: 224px;
+            MenuLabel {
+                text: Tr.view;
+            }
+            MenuItem {
+                icon: @image-url("../assets/icons/sidebar-right.svg");
+                label: Tr.right-sidebar;
+                tapped => {
+                    App.overlay = 0;
+                    App.files-open = true;
+                    App.fs-refresh();
+                }
+            }
+            MenuItem {
+                icon: @image-url("../assets/icons/message-plus.svg");
+                label: Tr.new-chat;
+                tapped => {
+                    App.overlay = 0;
+                    App.show-page(0);
+                    App.new-chat();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                has-icon: false;
+                label: Tr.open-settings;
+                tapped => {
+                    App.overlay = 5;
+                }
+            }
+        }
+
+        // The reasoning effort: the webapp's submenu, at the window's trailing edge.
+        if App.overlay == 8: MenuPanel {
+            width: 224px;
+            x: root.width - 8px - self.width;
+            y: max(root.top-inset + 8px, root.height - root.bottom-safe - 8px - self.height);
+            rim: true;
+            HorizontalLayout {
+                height: 32px;
+                padding-left: 8px;
+                padding-right: 8px;
                 Text {
-                    height: 44px;
-                    text: "  " + (Tr.zh ? App.effort-model + " 的推理強度" : "Effort for " + App.effort-model);
+                    text: Tr.effort + " · " + App.effort-model;
                     color: Theme.text-3;
-                    font-size: 13px;
+                    font-size: 12px;
+                    font-weight: 600;
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.ink-10;
-                }
-                if App.thinking-toggle || App.fast-visible: Text {
-                    height: 34px;
-                    text: "  " + (Tr.zh ? "選項" : "Options");
-                    color: Theme.text-4;
-                    font-size: 12px;
-                    vertical-alignment: bottom;
-                }
-                if App.thinking-toggle: Rectangle {
-                    height: Theme.touch;
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        Text {
-                            horizontal-stretch: 1;
-                            text: Tr.zh ? "思考" : "Thinking";
-                            color: Theme.text;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            Switch {
-                                on: App.thinking-on;
-                                toggled(on) => {
-                                    App.set-thinking(on);
-                                }
-                            }
-                        }
+            }
+            MenuSeparator { }
+            if App.thinking-toggle || App.fast-visible: MenuLabel {
+                text: Tr.options;
+                strong: true;
+            }
+            if App.thinking-toggle: MenuItem {
+                has-icon: false;
+                label: Tr.thinking-option;
+                Switch {
+                    x: parent.width - self.width - 10px;
+                    y: (parent.height - self.height) / 2;
+                    on: App.thinking-on;
+                    toggled(on) => {
+                        App.set-thinking(on);
                     }
                 }
-                if App.fast-visible: Rectangle {
-                    height: Theme.touch;
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        Text {
-                            horizontal-stretch: 1;
-                            text: Tr.zh ? "快速" : "Fast";
-                            color: Theme.text;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            Switch {
-                                on: App.fast-on;
-                                toggled(on) => {
-                                    App.set-fast(on);
-                                }
-                            }
-                        }
+            }
+            if App.fast-visible: MenuItem {
+                has-icon: false;
+                label: Tr.fast-option;
+                Switch {
+                    x: parent.width - self.width - 10px;
+                    y: (parent.height - self.height) / 2;
+                    on: App.fast-on;
+                    toggled(on) => {
+                        App.set-fast(on);
                     }
                 }
-                if App.thinking-toggle || App.fast-visible: Rectangle {
-                    height: 1px;
-                    background: Theme.ink-10;
-                }
-                Text {
-                    height: 34px;
-                    text: "  " + (Tr.zh ? "推理強度" : "Effort");
-                    color: Theme.text-4;
-                    font-size: 12px;
-                    vertical-alignment: bottom;
-                }
-                for e in App.efforts: Rectangle {
-                    height: Theme.touch;
-                    border-radius: 6px;
-                    background: e-touch.pressed ? Theme.ink-7 : transparent;
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 12px;
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 16px;
-                                height: 16px;
-                                border-radius: 8px;
-                                border-width: 1.5px;
-                                border-color: e.current ? Theme.brand-ink : Theme.text-4;
-                                if e.current: Rectangle {
-                                    width: 8px;
-                                    height: 8px;
-                                    border-radius: 4px;
-                                    background: Theme.brand-ink;
-                                }
-                            }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: e.label;
-                            color: App.thinking-on ? Theme.text : Theme.text-3;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                    }
-                    e-touch := TouchArea {
-                        clicked => {
-                            App.pick-effort(e.id);
-                            App.overlay = 0;
-                        }
-                    }
+            }
+            if App.thinking-toggle || App.fast-visible: MenuSeparator { }
+            MenuLabel {
+                text: Tr.effort;
+                strong: true;
+            }
+            for e in App.efforts: MenuItem {
+                has-icon: false;
+                label: e.label;
+                checked: e.current;
+                dim: !App.thinking-on;
+                tapped => {
+                    App.pick-effort(e.id);
+                    App.overlay = 0;
                 }
             }
         }

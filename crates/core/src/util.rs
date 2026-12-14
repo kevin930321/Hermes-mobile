@@ -155,24 +155,24 @@ pub fn host_label(base: &str) -> String {
     rest.split('/').next().unwrap_or(rest).to_string()
 }
 
-/// The sidebar's compact age label: `NOW`, `5M`, `3H`, `16D`, `8W`, `2Y`.
+/// The sidebar's compact age label, as the webapp's: `now`, `5m`, `3h`, `16d`, `8w`, `2y`.
 pub fn age_label(timestamp: f64, now: f64) -> String {
     if timestamp <= 0.0 {
         return String::new();
     }
     let secs = (now - timestamp).max(0.0);
     if secs < 60.0 {
-        "NOW".into()
+        "now".into()
     } else if secs < 3600.0 {
-        format!("{}M", (secs / 60.0) as u64)
+        format!("{}m", (secs / 60.0) as u64)
     } else if secs < 86_400.0 {
-        format!("{}H", (secs / 3600.0) as u64)
+        format!("{}h", (secs / 3600.0) as u64)
     } else if secs < 86_400.0 * 60.0 {
-        format!("{}D", (secs / 86_400.0) as u64)
+        format!("{}d", (secs / 86_400.0) as u64)
     } else if secs < 86_400.0 * 365.0 {
-        format!("{}W", (secs / (86_400.0 * 7.0)) as u64)
+        format!("{}w", (secs / (86_400.0 * 7.0)) as u64)
     } else {
-        format!("{}Y", (secs / (86_400.0 * 365.0)) as u64)
+        format!("{}y", (secs / (86_400.0 * 365.0)) as u64)
     }
 }
 
@@ -235,10 +235,10 @@ mod tests {
     #[test]
     fn ages() {
         let now = 1_800_000_000.0;
-        assert_eq!(age_label(now - 5.0, now), "NOW");
-        assert_eq!(age_label(now - 600.0, now), "10M");
-        assert_eq!(age_label(now - 7200.0, now), "2H");
-        assert_eq!(age_label(now - 86_400.0 * 16.0, now), "16D");
+        assert_eq!(age_label(now - 5.0, now), "now");
+        assert_eq!(age_label(now - 600.0, now), "10m");
+        assert_eq!(age_label(now - 7200.0, now), "2h");
+        assert_eq!(age_label(now - 86_400.0 * 16.0, now), "16d");
         assert_eq!(age_label(0.0, now), "");
     }
 
