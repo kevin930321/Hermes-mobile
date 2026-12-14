@@ -5,7 +5,7 @@
 //! handlers never wait and its state needs no locks.
 
 use crate::auth::{self, AuthError};
-use crate::model::{Change, Item, Transcript};
+use crate::model::{Change, Item, ItemKind, Transcript};
 use crate::protocol::{
     data_url_bytes, error_frame, parse_completions, parse_incoming, parse_model_options, parse_profiles, parse_prompt, parse_request_prompt,
     parse_session_rows, parse_snapshot, request_frame, result_frame, Agent, Completion, Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot,
