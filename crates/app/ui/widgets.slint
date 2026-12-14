@@ -211,56 +211,71 @@ export component SessionRow inherits Rectangle {
     callback tapped();
     callback held();
     property <bool> was-held: false;
-    height: Theme.touch;
-    border-radius: 6px;
-    background: root.selected ? Theme.ink-5 : touch.pressed ? Theme.ink-4 : transparent;
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 10px;
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 5px;
-                height: 5px;
-                border-radius: 2.5px;
-                background: root.entry.running ? Theme.pending : root.selected || root.strong ? Theme.text : Theme.text-4;
+    // A date heading ("Today", "Yesterday", "Earlier") above the first chat of its group.
+    property <length> head: root.entry.group != "" ? 30px : 0px;
+    height: Theme.touch + root.head;
+    if root.entry.group != "": Text {
+        x: 10px;
+        y: 0px;
+        height: 30px;
+        text: root.entry.group;
+        color: Theme.text-4;
+        font-size: 11.5px;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        y: root.head;
+        height: Theme.touch;
+        border-radius: 6px;
+        background: root.selected ? Theme.ink-5 : touch.pressed ? Theme.ink-4 : transparent;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 5px;
+                    height: 5px;
+                    border-radius: 2.5px;
+                    background: root.entry.running ? Theme.pending : root.selected || root.strong ? Theme.text : Theme.text-4;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.entry.title;
+                color: root.selected || root.strong ? Theme.text : Theme.text-4;
+                font-size: 14px;
+                font-weight: root.strong ? 600 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Caption {
+                text: root.entry.age;
+                font-size: 11px;
             }
         }
-        Text {
-            horizontal-stretch: 1;
-            text: root.entry.title;
-            color: root.selected || root.strong ? Theme.text : Theme.text-4;
-            font-size: 14px;
-            font-weight: root.strong ? 600 : 400;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Caption {
-            text: root.entry.age;
-            font-size: 11px;
-        }
-    }
-    touch := TouchArea {
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.down) {
+        touch := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.was-held = false;
+                }
+            }
+            clicked => {
+                if (!root.was-held) {
+                    root.tapped();
+                }
                 root.was-held = false;
             }
         }
-        clicked => {
-            if (!root.was-held) {
-                root.tapped();
-            }
-            root.was-held = false;
-        }
-    }
-    Timer {
-        interval: 450ms;
-        running: touch.pressed;
-        triggered => {
-            if (touch.pressed && !root.was-held) {
-                root.was-held = true;
-                root.held();
+        Timer {
+            interval: 450ms;
+            running: touch.pressed;
+            triggered => {
+                if (touch.pressed && !root.was-held) {
+                    root.was-held = true;
+                    root.held();
+                }
             }
         }
     }
@@ -269,6 +284,7 @@ export component SessionRow inherits Rectangle {
 component CodeBox inherits Rectangle {
     in property <string> lang;
     in property <string> code;
+    in property <bool> copyable: true;
     border-radius: 6px;
     border-width: 1px;
     border-color: Theme.ink-10;
@@ -278,8 +294,34 @@ component CodeBox inherits Rectangle {
         padding: 10px;
         padding-left: 12px;
         padding-right: 12px;
+        padding-top: root.copyable ? 4px : 10px;
         spacing: 6px;
-        if root.lang != "": Caption {
+        if root.copyable: HorizontalLayout {
+            height: 28px;
+            Caption {
+                horizontal-stretch: 1;
+                text: root.lang;
+                font-size: 11px;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                width: 32px;
+                border-radius: 3px;
+                background: copy-touch.pressed ? Theme.ink-7 : transparent;
+                Icon {
+                    source: @image-url("../assets/icons/copy.svg");
+                    size: 14px;
+                    tint: Theme.text-4;
+                }
+                copy-touch := TouchArea {
+                    clicked => {
+                        App.copy-text(root.code);
+                    }
+                }
+            }
+        }
+        if !root.copyable && root.lang != "": Caption {
             text: root.lang;
             font-size: 11px;
             horizontal-alignment: left;
@@ -385,6 +427,7 @@ component Disclosure inherits Rectangle {
         }
         if root.open && root.body != "" && !root.prose: CodeBox {
             code: root.body;
+            copyable: false;
         }
     }
 }
@@ -582,6 +625,15 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
+        if root.line.kind == 0 && root.line.extra != "": Text {
+            text: root.line.extra;
+            color: Theme.text-4;
+            font-size: 11px;
+            horizontal-alignment: right;
+            height: 20px;
+            vertical-alignment: bottom;
+        }
+
         if root.line.kind == 1: StyledText {
             text: root.line.rich;
             default-color: root.line.nested ? Theme.text-2 : Theme.text;
@@ -747,6 +799,26 @@ export component TranscriptRow inherits Rectangle {
                 tapped => {
                     App.retry();
                 }
+            }
+            if root.line.extra != "": Text {
+                text: root.line.extra;
+                color: Theme.text-4;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+        }
+
+        // A delegated child agent: its goal, what it is doing, and its summary once done.
+        if root.line.kind == 14: Disclosure {
+            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/bot.svg");
+            title: root.line.text;
+            detail: root.line.aux;
+            body: root.line.extra;
+            status: root.line.level;
+            open: root.line.open;
+            prose: true;
+            toggled => {
+                App.toggle(root.line.key);
             }
         }
 

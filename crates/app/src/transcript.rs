@@ -149,7 +149,9 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
     };
     let mut rows = match item.kind {
         // 30px between turns (`--portal-conversation-turn-gap`).
-        ItemKind::User => vec![Row { text: item.text.as_str().into(), key: item_key(item).into(), ..row(0, lead(30, 30)) }],
+        ItemKind::User => {
+            vec![Row { text: item.text.as_str().into(), key: item_key(item).into(), extra: clock(item.timestamp).into(), ..row(0, lead(30, 30)) }]
+        }
         ItemKind::Assistant => {
             let mut rows = Vec::new();
             let mut previous_list = false;
@@ -218,6 +220,27 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 ..row(7, lead(8, 4))
             }]
         }
+        ItemKind::Subagent => {
+            let mut detail = item.detail.clone();
+            if let Some(seconds) = item.duration.filter(|s| *s >= 1.0) {
+                let took = elapsed(seconds);
+                detail = if detail.is_empty() { took } else { format!("{detail} · {took}") };
+            }
+            vec![Row {
+                text: if item.title.is_empty() { "subagent".into() } else { item.title.as_str().into() },
+                aux: detail.into(),
+                extra: item.text.trim().into(),
+                level: match item.status {
+                    ToolStatus::Running => 0,
+                    ToolStatus::Done => 1,
+                    ToolStatus::Failed => 2,
+                },
+                busy: item.streaming,
+                key: item_key(item).into(),
+                open: shape.open,
+                ..row(14, lead(8, 4))
+            }]
+        }
         ItemKind::Notice => vec![Row { text: item.text.as_str().into(), ..row(9, lead(18, 8)) }],
         ItemKind::Error => vec![Row { text: item.text.as_str().into(), ..row(10, lead(14, 8)) }],
     };
@@ -244,6 +267,20 @@ pub struct Rendered {
     pub stamps: Vec<u64>,
     /// The last turn is running and its work is folded behind a live header.
     pub live_group: bool,
+}
+
+/// A message's time as the device shows it: `14:05` today, `12/3 14:05` before.
+pub fn clock(timestamp: f64) -> String {
+    use chrono::{Local, TimeZone};
+    if timestamp <= 0.0 {
+        return String::new();
+    }
+    let Some(at) = Local.timestamp_opt(timestamp as i64, 0).single() else { return String::new() };
+    if at.date_naive() == Local::now().date_naive() {
+        at.format("%H:%M").to_string()
+    } else {
+        at.format("%-m/%-d %H:%M").to_string()
+    }
 }
 
 fn stamp(parts: impl Hash) -> u64 {
@@ -279,7 +316,7 @@ impl Cache {
 }
 
 fn is_work(kind: ItemKind) -> bool {
-    matches!(kind, ItemKind::Thinking | ItemKind::Tool)
+    matches!(kind, ItemKind::Thinking | ItemKind::Tool | ItemKind::Subagent)
 }
 
 /// Lay the transcript out. `revs[i]` changes whenever `items[i]` does.
@@ -309,8 +346,9 @@ pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) ->
         }
         let key = item_key(&items[k]);
         let level = i32::from(end == n);
-        out.stamps.push(stamp((&key, revs[k], "actions", level)));
-        out.rows.push(Row { key: key.as_str().into(), level, ..row(13, 4) });
+        let time = clock(items[k].timestamp);
+        out.stamps.push(stamp((&key, revs[k], "actions", level, &time)));
+        out.rows.push(Row { key: key.as_str().into(), level, extra: time.into(), ..row(13, 4) });
     };
 
     let mut start = 0;

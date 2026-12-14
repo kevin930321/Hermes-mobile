@@ -301,6 +301,11 @@ pub struct Snapshot {
     /// Text of the turn in flight that history does not hold yet (older gateways' `inflight`).
     pub inflight_user: String,
     pub inflight_assistant: String,
+    /// The agent's task list (`todo_state`), with its revision.
+    pub todos: Option<(i64, Vec<Todo>)>,
+    /// Prompts waiting behind the running turn.
+    pub queued: Vec<Queued>,
+    pub usage: Option<Usage>,
 }
 
 pub fn parse_snapshot(v: &Value) -> Snapshot {
@@ -338,6 +343,139 @@ pub fn parse_snapshot(v: &Value) -> Snapshot {
         prompts,
         inflight_user: text(&inflight, "user"),
         inflight_assistant: text(&inflight, "assistant"),
+        todos: v.get("todo_state").and_then(parse_todos),
+        queued: parse_pending(v),
+        usage: info.get("usage").and_then(parse_usage),
+    }
+}
+
+/// One entry of the agent's task list.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Todo {
+    pub id: String,
+    pub content: String,
+    /// `pending`, `in_progress`, `completed` or `cancelled`.
+    pub status: String,
+    /// How deep under other entries (`parent`) it sits.
+    pub depth: usize,
+}
+
+/// A `{todos, revision}` snapshot (`todo.updated`, a snapshot's `todo_state`, a todo tool's result).
+pub fn parse_todos(v: &Value) -> Option<(i64, Vec<Todo>)> {
+    let list = v.get("todos")?.as_array()?;
+    let revision = v.get("revision").and_then(Value::as_i64).unwrap_or(0);
+    let parents: std::collections::HashMap<String, String> =
+        list.iter().filter_map(|t| Some((text(t, "id"), t.get("parent").and_then(Value::as_str)?.to_string()))).collect();
+    let todos = list
+        .iter()
+        .filter_map(|t| {
+            let content = text(t, "content");
+            if content.trim().is_empty() {
+                return None;
+            }
+            let id = text(t, "id");
+            let mut depth = 0;
+            let mut at = id.clone();
+            while let Some(parent) = parents.get(&at) {
+                depth += 1;
+                if depth > 4 || parent == &id {
+                    break;
+                }
+                at = parent.clone();
+            }
+            let status = match text(t, "status").as_str() {
+                s @ ("pending" | "in_progress" | "completed" | "cancelled") => s.to_string(),
+                _ => "pending".to_string(),
+            };
+            Some(Todo { id, content: content.trim().to_string(), status, depth })
+        })
+        .collect();
+    Some((revision, todos))
+}
+
+/// A prompt the gateway holds behind the running turn.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Queued {
+    pub admission_id: String,
+    pub text: String,
+    /// Handed to the running turn as a steer, not yet consumed.
+    pub steering: bool,
+}
+
+/// The visible queued admissions of a snapshot (`pending`).
+pub fn parse_pending(v: &Value) -> Vec<Queued> {
+    v.get("pending")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter(|p| text(p, "status") == "queued" || p.get("steering").and_then(Value::as_bool) == Some(true))
+                .filter(|p| text(p, "display_kind") != "hidden" && p.get("automation").and_then(Value::as_bool) != Some(true))
+                .map(|p| Queued {
+                    admission_id: text(p, "admission_id"),
+                    text: text(p, "text"),
+                    steering: p.get("steering").and_then(Value::as_bool).unwrap_or(false),
+                })
+                .filter(|q| !q.admission_id.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// What the conversation has used: its context window and its tokens.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Usage {
+    pub context_used: i64,
+    pub context_max: i64,
+    /// 0–100.
+    pub context_percent: f64,
+    pub input: i64,
+    pub output: i64,
+    pub total: i64,
+    pub calls: i64,
+    pub compressions: i64,
+    pub cost_usd: Option<f64>,
+}
+
+/// A `Usage` object (`session.usage`'s `usage`, a snapshot's `info.usage`), or the older flat
+/// counters a `session.usage` frame also carries.
+pub fn parse_usage(v: &Value) -> Option<Usage> {
+    if !v.is_object() {
+        return None;
+    }
+    let int = |keys: &[&str]| keys.iter().find_map(|k| v.get(*k).and_then(|x| x.as_i64().or_else(|| x.as_f64().map(|f| f as i64)))).unwrap_or(0);
+    let context_used = int(&["context_used", "context_tokens"]);
+    let context_max = int(&["context_max", "context_length", "config_context_length"]);
+    let context_percent =
+        v.get("context_percent").and_then(Value::as_f64).unwrap_or_else(
+            || {
+                if context_max > 0 {
+                    context_used as f64 * 100.0 / context_max as f64
+                } else {
+                    0.0
+                }
+            },
+        );
+    let usage = Usage {
+        context_used,
+        context_max,
+        context_percent: context_percent.clamp(0.0, 100.0),
+        input: int(&["input", "input_tokens"]),
+        output: int(&["output", "output_tokens"]),
+        total: int(&["total", "total_tokens"]),
+        calls: int(&["calls", "api_calls"]),
+        compressions: int(&["compressions", "compression_count"]),
+        cost_usd: v.get("cost_usd").and_then(Value::as_f64),
+    };
+    (usage.context_max > 0 || usage.total > 0 || usage.context_used > 0).then_some(usage)
+}
+
+/// Token counts as the status bar writes them: `950`, `12.4k`, `1.2M`.
+pub fn token_count(n: i64) -> String {
+    match n {
+        n if n >= 1_000_000 => format!("{:.1}M", n as f64 / 1_000_000.0),
+        n if n >= 10_000 => format!("{}k", (n as f64 / 1000.0).round() as i64),
+        n if n >= 1000 => format!("{:.1}k", n as f64 / 1000.0),
+        n => n.to_string(),
     }
 }
 
@@ -604,5 +742,42 @@ mod tests {
         assert_eq!(providers.len(), 1);
         assert_eq!(providers[0].models.len(), 2);
         assert!(providers[0].current);
+    }
+
+    #[test]
+    fn todos_nest_under_their_parents() {
+        let v = json!({"revision": 3, "todos": [
+            {"id": "a", "content": "Plan", "status": "completed"},
+            {"id": "b", "content": "Build", "status": "in_progress"},
+            {"id": "c", "content": "Tests", "status": "pending", "parent": "b"},
+            {"id": "d", "content": "  ", "status": "pending"},
+            {"id": "e", "content": "Odd", "status": "weird"}
+        ]});
+        let (revision, todos) = parse_todos(&v).unwrap();
+        assert_eq!(revision, 3);
+        assert_eq!(todos.len(), 4);
+        assert_eq!(todos[2].depth, 1);
+        assert_eq!(todos[3].status, "pending");
+    }
+
+    #[test]
+    fn queued_admissions_and_usage_come_from_a_snapshot() {
+        let v = json!({
+            "session_id": "live", "pending": [
+                {"admission_id": "a1", "status": "queued", "text": "next"},
+                {"admission_id": "a2", "status": "started", "text": "now"},
+                {"admission_id": "a3", "status": "queued", "text": "auto", "automation": true}
+            ],
+            "info": {"usage": {"context_used": 50000, "context_max": 200000, "total": 61234, "cost_usd": 0.12}}
+        });
+        let snap = parse_snapshot(&v);
+        assert_eq!(snap.queued, vec![Queued { admission_id: "a1".into(), text: "next".into(), steering: false }]);
+        let usage = snap.usage.unwrap();
+        assert_eq!(usage.context_percent, 25.0);
+        assert_eq!(token_count(usage.total), "61k");
+        assert_eq!(token_count(1234), "1.2k");
+        assert!(parse_usage(&json!({})).is_none());
+        let flat = parse_usage(&json!({"context_tokens": 10, "context_length": 100, "total_tokens": 5})).unwrap();
+        assert_eq!(flat.context_percent, 10.0);
     }
 }

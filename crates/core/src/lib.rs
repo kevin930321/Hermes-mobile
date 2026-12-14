@@ -12,5 +12,5 @@ pub mod util;
 
 pub use engine::{Command, Engine, Phase, SessionView, Update, Upload};
 pub use model::{Item, ItemKind, ToolStatus};
-pub use protocol::{Prompt, ProviderModels, SessionRow};
+pub use protocol::{Prompt, ProviderModels, Queued, SessionRow, Todo, Usage};
 pub use store::Settings;

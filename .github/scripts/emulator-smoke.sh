@@ -39,6 +39,7 @@ launch signin         05-sign-in      10
 launch light          06-light        10
 launch gallery        07-gallery      10
 launch attach         08-attach       10
+launch tasks          09-tasks        10
 
 adb shell setprop debug.hermes.demo ""
 adb logcat -d > "$OUT/logcat-full.txt" || true

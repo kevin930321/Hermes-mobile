@@ -88,6 +88,17 @@ async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop
                 ),
                 "ping" => Ok(json!({"pong": true})),
                 "session.create" => Ok(snapshot("live-new", "stored-new", json!([]))),
+                "session.resume" if params["session_id"] == "busy-1" => {
+                    let mut snap = snapshot("live-busy", "busy-1", json!([{"role": "user", "text": "Build it", "row_id": 7}]));
+                    snap["running"] = json!(true);
+                    snap["pending"] = json!([
+                        {"admission_id": "a-old", "status": "queued", "text": "and then docs", "sequence": 2, "input_id": "i"},
+                        {"admission_id": "a-now", "status": "started", "text": "Build it", "sequence": 1, "input_id": "j"}
+                    ]);
+                    snap["todo_state"] = json!({"revision": 1, "todos": [{"id": "1", "content": "Plan", "status": "completed"}]});
+                    snap["info"]["usage"] = json!({"context_used": 30000, "context_max": 120000, "total": 42000});
+                    Ok(snap)
+                }
                 "session.resume" => Ok(snapshot(
                     "live-old",
                     "old-1",
@@ -104,6 +115,13 @@ async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop
                     Ok(json!({"session_id": params["session_id"], "operation": params["operation"], "revision": 9, "effort": params["payload"]["effort"]}))
                 }
                 "approval.respond" => Ok(json!({"status": "resolved", "prompt_id": params["prompt_id"]})),
+                "prompt.submit" if params["session_id"] == "live-busy" => Ok(
+                    json!({"admission_id": "a-new", "ref": {"profile_id": "default", "session_id": "live-busy"}, "sequence": 3, "status": "queued", "outcome": null, "authority_epoch": 1, "execution_generation": 4}),
+                ),
+                "prompt.steer_queued" | "prompt.cancel" => Ok(
+                    json!({"admission_id": params["admission_id"], "ref": {"profile_id": "default", "session_id": "live-busy"}, "sequence": 3, "status": "started", "outcome": null, "authority_epoch": 1, "execution_generation": 4}),
+                ),
+                "prompt.btw" => Ok(json!({"task_id": "t1"})),
                 "prompt.submit" => Ok(
                     json!({"admission_id": "a1", "ref": {"profile_id": "default", "session_id": params["session_id"]}, "sequence": 1, "status": "started", "outcome": null, "authority_epoch": 1, "execution_generation": 5}),
                 ),
@@ -119,6 +137,29 @@ async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop
             // What the gateway does on its own after answering.
             let session = params["session_id"].as_str().map(str::to_string);
             let follow_ups: Vec<Message> = match request["method"].as_str().unwrap_or("") {
+                "prompt.submit" if session.as_deref() == Some("live-busy") => Vec::new(),
+                "prompt.btw" => {
+                    vec![event("btw.complete", session.as_deref(), None, json!({"task_id": "t1", "text": "Port 9120.", "question": "which port?"}))]
+                }
+                "session.resume" if session.as_deref() == Some("busy-1") => vec![
+                    event(
+                        "todo.updated",
+                        Some("live-busy"),
+                        Some(4),
+                        json!({"revision": 2, "todos": [
+                            {"id": "1", "content": "Plan", "status": "completed"},
+                            {"id": "2", "content": "Write code", "status": "in_progress"}
+                        ]}),
+                    ),
+                    event("todo.updated", Some("live-busy"), Some(4), json!({"revision": 1, "todos": []})),
+                    event("session.usage", Some("live-busy"), Some(4), json!({"usage": {"context_used": 60000, "context_max": 120000, "total": 80000}})),
+                    event(
+                        "subagent.start",
+                        Some("live-busy"),
+                        Some(4),
+                        json!({"goal": "Read the docs", "task_count": 1, "task_index": 0, "subagent_id": "s1"}),
+                    ),
+                ],
                 "prompt.submit" => vec![
                     event("message.start", session.as_deref(), Some(5), json!({})),
                     event("message.delta", session.as_deref(), Some(5), json!({"text": "Hello"})),
@@ -384,4 +425,40 @@ async fn slash_commands_complete_and_run() {
     assert_eq!(mutate["params"]["operation"], "reasoning");
     assert_eq!(mutate["params"]["payload"], json!({"effort": "high"}));
     h.update("the new level", |u| matches!(u, Update::Session(view) if view.reasoning == "high")).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_busy_conversation_queues_steers_and_tracks_its_tasks() {
+    let mut h = Harness::start().await;
+    h.update("the conversation list", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1)).await;
+    h.engine.send(Command::OpenSession("busy-1".into()));
+    h.request("session.resume").await;
+    // The snapshot: one queued prompt, the task list, the usage.
+    h.update("the queue", |u| matches!(u, Update::Queue(q) if q.len() == 1 && q[0].admission_id == "a-old")).await;
+    h.update("the snapshot's usage", |u| matches!(u, Update::Usage(Some(usage)) if usage.context_percent == 25.0)).await;
+    // A newer task list replaces it; an older one is ignored.
+    h.update("the newer tasks", |u| matches!(u, Update::Todos(t) if t.len() == 2 && t[1].status == "in_progress")).await;
+    h.update("the live usage", |u| matches!(u, Update::Usage(Some(usage)) if usage.context_percent == 50.0)).await;
+    h.update("a subagent row", |u| matches!(u, Update::ItemAppended(item) if item.kind == ItemKind::Subagent && item.title == "Read the docs")).await;
+
+    // Sending while the turn runs queues the prompt instead of showing it.
+    h.engine.send(Command::Send("also add tests".into()));
+    let submit = h.request("prompt.submit").await;
+    assert_eq!(submit["params"]["text"], "also add tests");
+    h.update("the longer queue", |u| matches!(u, Update::Queue(q) if q.len() == 2 && q[1].text == "also add tests")).await;
+
+    h.engine.send(Command::SteerQueued("a-new".into()));
+    let steer = h.request("prompt.steer_queued").await;
+    assert_eq!(steer["params"]["admission_id"], "a-new");
+    h.update("the steer shown", |u| matches!(u, Update::ItemAppended(item) if item.text.contains("also add tests"))).await;
+
+    h.engine.send(Command::CancelQueued { admission_id: "a-old".into(), edit: true });
+    h.request("prompt.cancel").await;
+    h.update("the text back in the composer", |u| matches!(u, Update::Prefill(text) if text == "and then docs")).await;
+    h.update("an empty queue", |u| matches!(u, Update::Queue(q) if q.is_empty())).await;
+
+    h.engine.send(Command::Send("/btw which port?".into()));
+    let btw = h.request("prompt.btw").await;
+    assert_eq!(btw["params"]["text"], "which port?");
+    h.update("the side answer", |u| matches!(u, Update::ItemAppended(item) if item.text.contains("Port 9120."))).await;
 }

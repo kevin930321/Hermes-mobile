@@ -99,6 +99,13 @@ pub fn conversation(running: bool) -> Vec<Update> {
     );
     t.apply_event("message.delta", &json!({"text": FOLLOW_UP}));
     if running {
+        t.apply_event("subagent.start", &json!({"goal": "Check which milestones slipped", "task_count": 2, "task_index": 0, "subagent_id": "sa1"}));
+        t.apply_event(
+            "subagent.complete",
+            &json!({"goal": "Check which milestones slipped", "task_count": 2, "task_index": 0, "subagent_id": "sa1", "status": "completed", "summary": "Split panes slipped one sprint; the rail shipped on time.", "duration_seconds": 14.0}),
+        );
+        t.apply_event("subagent.start", &json!({"goal": "Summarise open review threads", "task_count": 2, "task_index": 1, "subagent_id": "sa2"}));
+        t.apply_event("subagent.tool", &json!({"goal": "Summarise open review threads", "task_count": 2, "task_index": 1, "subagent_id": "sa2", "tool_name": "web_search", "tool_preview": "split panes review"}));
         t.apply_event("tool.start", &json!({"tool_id": "t2", "name": "run_command", "context": "git log --oneline -5"}));
     } else {
         t.apply_event("message.complete", &json!({"status": "complete"}));
@@ -127,7 +134,38 @@ pub fn conversation(running: bool) -> Vec<Update> {
         }),
         Update::Items(t.items),
         Update::Prompt(None),
+        Update::Usage(Some(crate::protocol::Usage {
+            context_used: 46_200,
+            context_max: 200_000,
+            context_percent: 23.1,
+            input: 41_800,
+            output: 4_400,
+            total: 46_200,
+            calls: 6,
+            compressions: 0,
+            cost_usd: Some(0.21),
+        })),
     ]
+}
+
+/// A running turn with its task list and a prompt waiting behind it.
+pub fn busy() -> Vec<Update> {
+    let todo =
+        |id: &str, content: &str, status: &str, depth: usize| crate::protocol::Todo { id: id.into(), content: content.into(), status: status.into(), depth };
+    let mut updates = conversation(true);
+    updates.push(Update::Todos(vec![
+        todo("1", "Read the launch checklist", "completed", 0),
+        todo("2", "Check which milestones slipped", "completed", 0),
+        todo("3", "Summarise open review threads", "in_progress", 0),
+        todo("4", "Split panes thread", "in_progress", 1),
+        todo("5", "Draft the status update", "pending", 0),
+    ]));
+    updates.push(Update::Queue(vec![crate::protocol::Queued {
+        admission_id: "q1".into(),
+        text: "Also flag anything blocked on the migration script".into(),
+        steering: false,
+    }]));
+    updates
 }
 
 /// A new chat: nothing sent yet.

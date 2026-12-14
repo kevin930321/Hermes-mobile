@@ -1,11 +1,12 @@
 //! Engine updates → interface state. Everything here runs on the UI thread.
 
 mod compose;
+mod status;
 
 use crate::transcript::{self, Cache, Context};
 use crate::{
-    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, GalleryEntry, ModelEntry, ProviderEntry, Row,
-    SessionEntry, Theme, Tr,
+    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, GalleryEntry, ModelEntry, ProviderEntry, QueueEntry, Row,
+    SessionEntry, Theme, TodoEntry, Tr,
 };
 use hermes_core::protocol::{model_label, Agent, Completion};
 use hermes_core::util::{age_label, host_label, now_secs};
@@ -97,6 +98,9 @@ pub struct Ui {
     reasoning: String,
     asked_notifications: bool,
     models_asked_for: String,
+    // ---- around the conversation (see `status.rs`) ----
+    todos: Rc<VecModel<TodoEntry>>,
+    queue: Rc<VecModel<QueueEntry>>,
 }
 
 impl Ui {
@@ -147,6 +151,8 @@ impl Ui {
             reasoning: String::new(),
             asked_notifications: false,
             models_asked_for: String::new(),
+            todos: Rc::new(VecModel::default()),
+            queue: Rc::new(VecModel::default()),
         };
         let app = window.global::<App>();
         app.set_rows(ModelRc::from(ui.rows.clone()));
@@ -160,6 +166,8 @@ impl Ui {
         app.set_attachments(ModelRc::from(ui.attachments.clone()));
         app.set_completions(ModelRc::from(ui.completions.clone()));
         app.set_efforts(ModelRc::from(ui.efforts.clone()));
+        app.set_todos(ModelRc::from(ui.todos.clone()));
+        app.set_queue(ModelRc::from(ui.queue.clone()));
         app.set_app_version(env!("CARGO_PKG_VERSION").into());
         ui
     }
@@ -278,7 +286,9 @@ impl Ui {
 
     fn show_sessions(&mut self, app: &App) {
         let now = now_secs();
+        let zh = self.zh();
         let entry = |s: &SessionRow| SessionEntry {
+            group: SharedString::new(),
             id: s.id.as_str().into(),
             title: if s.title.is_empty() {
                 if s.preview.is_empty() {
@@ -294,7 +304,23 @@ impl Ui {
             running: s.running,
         };
         self.pinned.set_vec(self.listed.iter().filter(|s| s.pinned).map(entry).collect::<Vec<_>>());
-        self.sessions.set_vec(self.listed.iter().filter(|s| !s.pinned).map(entry).collect::<Vec<_>>());
+        // The rest by day: a heading over the first chat of each group.
+        let mut last = None;
+        let rest: Vec<SessionEntry> = self
+            .listed
+            .iter()
+            .filter(|s| !s.pinned)
+            .map(|s| {
+                let mut e = entry(s);
+                let group = status::day_group(s.last_active, now);
+                if last != Some(group) {
+                    e.group = status::group_label(group, zh).into();
+                    last = Some(group);
+                }
+                e
+            })
+            .collect();
+        self.sessions.set_vec(rest);
         app.set_session_count(self.listed.len() as i32);
         app.set_session_pinned(self.listed.iter().any(|s| s.id == self.session_id && s.pinned));
     }
@@ -331,6 +357,7 @@ impl Ui {
     pub fn language_changed(&mut self) {
         let Some(window) = self.window.upgrade() else { return };
         self.show_prompt(&window.global::<App>());
+        self.show_sessions(&window.global::<App>());
         self.render();
         self.show_efforts();
     }
@@ -517,6 +544,9 @@ impl Ui {
                 self.follow(false);
             }
             Update::Prompt(prompt) => {
+                if let Some(p) = prompt.as_ref().filter(|p| self.prompt.as_ref().map(|q| q.prompt_id != p.prompt_id).unwrap_or(true)) {
+                    self.prompt_arrived(p);
+                }
                 self.prompt = prompt;
                 self.show_prompt(&app);
                 self.follow(false);
@@ -562,6 +592,9 @@ impl Ui {
             }
             Update::Completions { text, items, replace_from } => self.show_completions(text, items, replace_from),
             Update::Prefill(text) => self.prefill(&text),
+            Update::Todos(todos) => self.show_todos(todos),
+            Update::Queue(queue) => self.show_queue(queue),
+            Update::Usage(usage) => self.show_usage(usage),
             Update::TurnFinished { title, text } => self.turn_finished(&title, &text),
         }
     }

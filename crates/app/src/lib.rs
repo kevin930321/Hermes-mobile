@@ -135,6 +135,12 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         })
     });
     app.on_open_gallery(|| with_ui(|ui| ui.open_gallery()));
+    app.on_steer_queued(|id| with_ui(|ui| ui.steer_queued(&id)));
+    app.on_cancel_queued(|id| with_ui(|ui| ui.cancel_queued(&id, false)));
+    app.on_edit_queued(|id| with_ui(|ui| ui.cancel_queued(&id, true)));
+    app.on_archive_session(|id| with_ui(|ui| ui.archive(&id)));
+    app.on_compress(|| with_ui(|ui| ui.compress()));
+    app.on_copy_text(|text| with_ui(|ui| ui.copy_text(&text)));
     app.on_ask_photos(|| with_ui(|ui| ui.ask_photos()));
     app.on_toggle_photo(|id| with_ui(|ui| ui.toggle_photo(&id)));
     app.on_remove_attachment(|id| with_ui(|ui| ui.remove_attachment(&id)));
@@ -237,6 +243,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
     app.set_drawer(false);
     app.set_overlay(0);
     app.set_probe_state(0);
+    app.set_todos_open(false);
     window.global::<Theme>().set_dark(true);
     window.global::<Tr>().set_zh(false);
     let updates = match scene {
@@ -257,6 +264,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         "new" => demo::new_chat(),
         "approval" => demo::approval(),
         "running" => demo::conversation(true),
+        "tasks" | "usage" => demo::busy(),
         _ => demo::conversation(false),
     };
     with_ui(|ui| {
@@ -299,6 +307,8 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
             with_ui(|ui| ui.begin_edit(&key));
         }
         "effort" => app.set_overlay(8),
+        "tasks" => app.set_todos_open(true),
+        "usage" => app.set_overlay(9),
         "light" => window.global::<Theme>().set_dark(false),
         "zh" => {
             window.global::<Tr>().set_zh(true);

@@ -8,8 +8,8 @@ use crate::auth::{self, AuthError};
 use crate::model::{Change, Item, ItemKind, Transcript};
 use crate::protocol::{
     data_url_bytes, error_frame, parse_completions, parse_incoming, parse_model_options, parse_profiles, parse_prompt, parse_request_prompt,
-    parse_session_rows, parse_snapshot, request_frame, result_frame, Agent, Completion, Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot,
-    CLIENT_NAME,
+    parse_session_rows, parse_snapshot, parse_todos, parse_usage, request_frame, result_frame, Agent, Completion, Incoming, Prompt, ProviderModels, Queued,
+    RpcError, SessionRow, Snapshot, Todo, Usage, CLIENT_NAME,
 };
 use crate::store::{AuthMode, Saved, Settings, Store};
 use crate::util::{clip, encode_component, normalize_base_url, uuid_v4, ws_url};
@@ -78,6 +78,16 @@ pub enum Command {
     CompleteSlash(String),
     /// The reasoning level (`low`, `medium`, `high`, …) for the open conversation or the next new one.
     SetReasoning(String),
+    /// Hand a queued prompt to the running turn now.
+    SteerQueued(String),
+    /// Take a queued prompt back (`edit`: into the composer).
+    CancelQueued {
+        admission_id: String,
+        edit: bool,
+    },
+    Archive {
+        id: String,
+    },
     Interrupt,
     Approve {
         choice: String,
@@ -178,6 +188,12 @@ pub enum Update {
     },
     /// Put this in the composer (a command that fills in a prompt).
     Prefill(String),
+    /// The agent's task list for the open conversation (empty: none).
+    Todos(Vec<Todo>),
+    /// Prompts waiting behind the running turn.
+    Queue(Vec<Queued>),
+    /// What the open conversation has used (none: not known yet).
+    Usage(Option<Usage>),
     /// The open conversation's turn ended: what to say if the person is not looking.
     TurnFinished {
         title: String,
@@ -186,9 +202,19 @@ pub enum Update {
 }
 
 enum RestOp {
-    Rename { id: String, title: String },
-    Pin { id: String, pinned: bool },
-    Delete { id: String },
+    Rename {
+        id: String,
+        title: String,
+    },
+    /// A sidebar flag: `pinned` or `archived`.
+    Flag {
+        id: String,
+        key: &'static str,
+        value: bool,
+    },
+    Delete {
+        id: String,
+    },
 }
 
 enum Internal {
@@ -203,7 +229,8 @@ enum Internal {
     HandshakeTimeout(u64),
     Reconnect(u64),
     Rest {
-        deleted: Option<String>,
+        /// A conversation that left the list, and whether it was deleted (else archived).
+        deleted: Option<(String, bool)>,
         result: Result<(), String>,
     },
     /// Try the waiting submit again (the session was still busy).
@@ -239,6 +266,12 @@ enum Pending {
     /// Stop the running turn, then send what is waiting (an edit cannot be queued behind it).
     InterruptThenSend,
     Respond,
+    Steer(String),
+    CancelQueued {
+        admission_id: String,
+        edit: bool,
+    },
+    Btw(String),
     Models,
     SetModel {
         model: String,
@@ -282,6 +315,8 @@ struct Outgoing {
     attachments: Vec<Value>,
     rewind: Option<Rewind>,
     tries: u32,
+    /// Sent while a turn runs: the gateway holds it in the queue, it is not shown yet.
+    queued: bool,
 }
 
 /// A handle to the running engine.
@@ -368,6 +403,12 @@ struct Actor {
     draft_reasoning: String,
     /// The latest text completions were asked for; older answers are dropped.
     completing: String,
+    /// The open conversation's task list and its revision (older snapshots are dropped).
+    todos: Vec<Todo>,
+    todo_rev: i64,
+    /// Prompts the gateway holds behind the running turn.
+    queue: Vec<Queued>,
+    usage: Option<Usage>,
 }
 
 fn workspace_label(cwd: &str) -> String {
@@ -417,6 +458,10 @@ impl Actor {
             outgoing: None,
             draft_reasoning: String::new(),
             completing: String::new(),
+            todos: Vec::new(),
+            todo_rev: -1,
+            queue: Vec::new(),
+            usage: None,
         }
     }
 
@@ -732,6 +777,65 @@ impl Actor {
         self.prompt = None;
         self.emit(Update::Items(Vec::new()));
         self.emit(Update::Prompt(None));
+        self.set_side_state(None, Vec::new(), None);
+    }
+
+    /// The task list, the queue and the usage that come with a conversation.
+    fn set_side_state(&mut self, todos: Option<(i64, Vec<Todo>)>, queue: Vec<Queued>, usage: Option<Usage>) {
+        let (revision, todos) = todos.unwrap_or((-1, Vec::new()));
+        self.todo_rev = revision;
+        self.todos = todos;
+        self.queue = queue;
+        self.usage = usage;
+        self.emit(Update::Todos(self.todos.clone()));
+        self.emit(Update::Queue(self.queue.clone()));
+        self.emit(Update::Usage(self.usage.clone()));
+    }
+
+    fn take_todos(&mut self, state: Option<(i64, Vec<Todo>)>) {
+        if let Some((revision, todos)) = state {
+            if revision >= self.todo_rev && todos != self.todos {
+                self.todo_rev = revision;
+                self.todos = todos;
+                self.emit(Update::Todos(self.todos.clone()));
+            } else {
+                self.todo_rev = self.todo_rev.max(revision);
+            }
+        }
+    }
+
+    /// The live session id and the profile a request about the open conversation carries.
+    fn live(&self) -> Option<(String, Option<String>)> {
+        let cur = self.cur.as_ref().filter(|c| !c.live_id.is_empty())?;
+        Some((cur.live_id.clone(), self.profile_for(Some(cur))))
+    }
+
+    fn steer_queued(&mut self, admission_id: String) {
+        let Some((live, profile)) = self.live() else { return };
+        let mut params = json!({"session_id": live, "admission_id": admission_id});
+        if let Some(profile) = profile {
+            params["profile"] = json!(profile);
+        }
+        self.request("prompt.steer_queued", params, Pending::Steer(admission_id));
+    }
+
+    fn cancel_queued(&mut self, admission_id: String, edit: bool) {
+        let Some((live, _)) = self.live() else { return };
+        let params = json!({"session_id": live, "admission_id": admission_id});
+        self.request("prompt.cancel", params, Pending::CancelQueued { admission_id, edit });
+    }
+
+    /// `/btw`: a side question a detached agent answers without touching the conversation.
+    fn ask_aside(&mut self, question: String) {
+        let Some((live, profile)) = self.live() else {
+            self.toast("Open a conversation to ask a side question");
+            return;
+        };
+        let mut params = json!({"session_id": live, "text": question});
+        if let Some(profile) = profile {
+            params["profile"] = json!(profile);
+        }
+        self.request("prompt.btw", params, Pending::Btw(question));
     }
 
     fn detach_current(&mut self) {
@@ -918,7 +1022,10 @@ impl Actor {
                     self.spawn_rest(RestOp::Rename { id, title });
                 }
             }
-            Command::Pin { id, pinned } => self.spawn_rest(RestOp::Pin { id, pinned }),
+            Command::Pin { id, pinned } => self.spawn_rest(RestOp::Flag { id, key: "pinned", value: pinned }),
+            Command::Archive { id } => self.spawn_rest(RestOp::Flag { id, key: "archived", value: true }),
+            Command::SteerQueued(admission_id) => self.steer_queued(admission_id),
+            Command::CancelQueued { admission_id, edit } => self.cancel_queued(admission_id, edit),
             Command::Delete { id } => self.spawn_rest(RestOp::Delete { id }),
             Command::LoadModels => self.request_models(),
             Command::SetModel { provider, model } => self.set_model(provider, model),
@@ -957,13 +1064,15 @@ impl Actor {
     fn spawn_rest(&mut self, op: RestOp) {
         let Some(saved) = self.store.connection().cloned() else { return };
         let id = match &op {
-            RestOp::Rename { id, .. } | RestOp::Pin { id, .. } | RestOp::Delete { id } => id.clone(),
+            RestOp::Rename { id, .. } | RestOp::Flag { id, .. } | RestOp::Delete { id } => id.clone(),
         };
         let profile = self.sessions.iter().find(|s| s.id == id).map(|s| s.profile.clone()).filter(|p| !p.is_empty()).or_else(|| self.profile_for(None));
         let (http, tx, gen) = (self.http.clone(), self.tx.clone(), self.gen);
         tokio::spawn(async move {
+            // Gone from the list: deleted, or archived (the list leaves archived chats out).
             let deleted = match &op {
-                RestOp::Delete { id } => Some(id.clone()),
+                RestOp::Delete { id } => Some((id.clone(), true)),
+                RestOp::Flag { id, key: "archived", value: true } => Some((id.clone(), false)),
                 _ => None,
             };
             let result = rest_mutation(&http, saved, op, profile, &tx, gen).await;
@@ -1015,6 +1124,12 @@ impl Actor {
             match words.next() {
                 Some("/retry") => return self.on_command(Command::Retry),
                 Some("/new") | Some("/reset") if self.cur.is_some() => return self.on_command(Command::NewSession),
+                Some("/btw") => {
+                    let question = text.trim_start_matches("/btw").trim().to_string();
+                    if !question.is_empty() {
+                        return self.ask_aside(question);
+                    }
+                }
                 Some("/title") | Some("/rename") => {
                     let title = words.collect::<Vec<_>>().join(" ");
                     if let Some(id) = self.cur.as_ref().map(|c| c.stored_id.clone()).filter(|i| !i.is_empty()) {
@@ -1033,7 +1148,7 @@ impl Actor {
             }
             lines.join("\n")
         };
-        self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0 });
+        self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0, queued: false });
         if self.cur.is_none() {
             // A new chat exists on the gateway only from its first message.
             self.cur =
@@ -1078,6 +1193,15 @@ impl Actor {
                 self.outgoing = None;
                 self.toast("Not connected to the gateway yet");
             }
+            return;
+        }
+        // While a turn runs the gateway queues the prompt: it shows up when its turn starts.
+        let busy = self.cur.as_ref().map(|c| c.running && !c.live_id.is_empty()).unwrap_or(false) && !text.starts_with('/');
+        if busy {
+            if let Some(out) = self.outgoing.as_mut() {
+                out.queued = true;
+            }
+            self.proceed();
             return;
         }
         let change = self.transcript.push_user(&shown);
@@ -1125,6 +1249,7 @@ impl Actor {
             attachments: Vec::new(),
             rewind: Some(Rewind { row_id, ordinal, deep: after > 0 }),
             tries: 0,
+            queued: false,
         });
         self.transcript.truncate_at(index);
         self.transcript.push_user(&text);
@@ -1216,6 +1341,11 @@ impl Actor {
 
     /// The waiting message could not go: say why and settle the turn.
     fn fail_outgoing(&mut self, message: &str) {
+        // A prompt meant for the queue was never shown: the running turn goes on.
+        if self.outgoing.take_if(|o| o.queued).is_some() {
+            self.toast(format!("Not queued: {message}"));
+            return;
+        }
         self.outgoing = None;
         self.transcript.awaiting_start = false;
         let change = self.transcript.push_error(message);
@@ -1438,10 +1568,12 @@ impl Actor {
             }
             Internal::Rest { deleted, result } => match result {
                 Ok(()) => {
-                    if let Some(id) = deleted {
+                    if let Some((id, gone)) = deleted {
                         self.sessions.retain(|s| s.id != id);
                         self.emit_sessions();
-                        if self.cur.as_ref().map(|c| c.stored_id == id).unwrap_or(false) {
+                        if !gone {
+                            self.toast("Archived");
+                        } else if self.cur.as_ref().map(|c| c.stored_id == id).unwrap_or(false) {
                             self.cur = None;
                             self.reset_conversation();
                             self.emit_view();
@@ -1532,6 +1664,46 @@ impl Actor {
                 if self.prompt.as_ref().map(|p| p.request_id.as_ref() == Some(&id)).unwrap_or(false) {
                     self.prompt = None;
                     self.emit(Update::Prompt(None));
+                }
+            }
+            "todo.updated" => {
+                self.take_todos(parse_todos(payload));
+                return;
+            }
+            "session.usage" => {
+                let usage = payload.get("usage").and_then(parse_usage).or_else(|| parse_usage(payload));
+                if usage.is_some() && usage != self.usage {
+                    self.usage = usage;
+                    self.emit(Update::Usage(self.usage.clone()));
+                }
+                return;
+            }
+            "btw.complete" => {
+                let answer = payload.get("text").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                if !answer.is_empty() {
+                    let question = payload.get("question").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    let shown = if question.is_empty() { answer } else { format!("> {}\n\n{answer}", clip(&question, 200)) };
+                    let change = self.transcript.push_output(&shown);
+                    self.apply_changes(vec![change]);
+                }
+                return;
+            }
+            "tool.complete" if payload.get("todos").is_some() => self.take_todos(parse_todos(payload)),
+            "session.info" => {
+                if let Some(usage) = payload.get("usage").and_then(parse_usage) {
+                    if Some(&usage) != self.usage.as_ref() {
+                        self.usage = Some(usage);
+                        self.emit(Update::Usage(self.usage.clone()));
+                    }
+                }
+            }
+            "message.start" if !self.queue.is_empty() => {
+                // A queued prompt's turn begins: it leaves the queue for the transcript.
+                let started = payload.get("text").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                let at = self.queue.iter().position(|q| q.text.trim() == started || q.text.lines().last().map(str::trim) == Some(started.as_str()));
+                if let Some(at) = at {
+                    self.queue.remove(at);
+                    self.emit(Update::Queue(self.queue.clone()));
                 }
             }
             "session.replay_gap" => {
@@ -1747,8 +1919,58 @@ impl Actor {
                     let ids: Vec<Option<i64>> = ids.iter().map(Value::as_i64).collect();
                     self.transcript.rebind_row_ids(&ids, 1);
                 }
-                self.outgoing = None;
+                let out = self.outgoing.take();
+                let admission = v.get("admission_id").and_then(Value::as_str).unwrap_or("").to_string();
+                let waiting = v.get("status").and_then(Value::as_str) == Some("queued");
+                if let Some(out) = out.filter(|o| o.queued) {
+                    if waiting && !admission.is_empty() && !self.queue.iter().any(|q| q.admission_id == admission) {
+                        let mut shown: Vec<String> = out.images.iter().map(|i| format!("[image: {}]", i.name)).collect();
+                        if !out.text.is_empty() {
+                            shown.push(out.text.clone());
+                        }
+                        self.queue.push(Queued { admission_id: admission, text: shown.join("\n"), steering: false });
+                        self.emit(Update::Queue(self.queue.clone()));
+                    }
+                }
             }
+            (Pending::Steer(admission_id), Ok(_)) => {
+                if let Some(at) = self.queue.iter().position(|q| q.admission_id == admission_id) {
+                    let queued = self.queue.remove(at);
+                    let change = self.transcript.push_notice(&format!("↪ {}", clip(queued.text.trim(), 300)));
+                    self.apply_changes(vec![change]);
+                    self.emit(Update::Queue(self.queue.clone()));
+                }
+            }
+            (Pending::Steer(_), Err(e)) => {
+                let message = match e.message.as_str() {
+                    "session_idle" => "The turn already finished: the message runs next".to_string(),
+                    "steer_unavailable" => "The running turn cannot take it now; it stays queued".to_string(),
+                    "admission_started" => "That message has already started".to_string(),
+                    other => format!("Could not steer: {other}"),
+                };
+                self.toast(message);
+            }
+            (Pending::CancelQueued { admission_id, edit }, result) => {
+                if let Err(e) = &result {
+                    if e.message != "not_found" {
+                        self.toast(format!("Could not take the message back: {}", e.message));
+                        return;
+                    }
+                }
+                if let Some(at) = self.queue.iter().position(|q| q.admission_id == admission_id) {
+                    let queued = self.queue.remove(at);
+                    self.emit(Update::Queue(self.queue.clone()));
+                    if edit {
+                        let text = queued.text.lines().filter(|l| !l.starts_with("[image: ")).collect::<Vec<_>>().join("\n");
+                        self.emit(Update::Prefill(text));
+                    }
+                }
+            }
+            (Pending::Btw(question), Ok(_)) => {
+                let change = self.transcript.push_notice(&format!("btw: {}", clip(&question, 300)));
+                self.apply_changes(vec![change]);
+            }
+            (Pending::Btw(_), Err(e)) => self.toast(format!("Could not ask: {}", e.message)),
             (Pending::Submit, Err(e)) => {
                 // 4009: the session is still busy (an edit raced the stop): try again shortly.
                 let retry = e.code == 4009 && self.outgoing.as_ref().map(|o| o.tries < 4).unwrap_or(false);
@@ -1773,7 +1995,7 @@ impl Actor {
                 let message = field("message");
                 if kind == "send" && !message.is_empty() {
                     // The command expands into a prompt: send that.
-                    self.outgoing = Some(Outgoing { text: message, images: Vec::new(), attachments: Vec::new(), rewind: None, tries: 0 });
+                    self.outgoing = Some(Outgoing { text: message, images: Vec::new(), attachments: Vec::new(), rewind: None, tries: 0, queued: false });
                     self.proceed();
                     return;
                 }
@@ -1935,6 +2157,7 @@ impl Actor {
             self.prompt = snapshot.prompts.first().cloned();
             self.emit(Update::Prompt(self.prompt.clone()));
         }
+        self.set_side_state(snapshot.todos, snapshot.queued, snapshot.usage);
         self.emit_view();
     }
 }
@@ -2112,7 +2335,7 @@ async fn rest_mutation(
     // Each agent keeps its own conversations: name the one this belongs to.
     let scope = profile.as_deref().map(|p| format!("profile={}", encode_component(p)));
     let id = match &op {
-        RestOp::Rename { id, .. } | RestOp::Pin { id, .. } | RestOp::Delete { id } => id.clone(),
+        RestOp::Rename { id, .. } | RestOp::Flag { id, .. } | RestOp::Delete { id } => id.clone(),
     };
     let base = format!("{}/api/sessions/{}", saved.url, encode_component(&id));
     // The owner fences edits by revision; read the current one first.
@@ -2154,8 +2377,9 @@ async fn rest_mutation(
             }
             http.patch(base.as_str()).json(&body)
         }
-        RestOp::Pin { pinned, .. } => {
-            let mut body = json!({"pinned": pinned, "request_id": request_id});
+        RestOp::Flag { key, value, .. } => {
+            let mut body = json!({"request_id": request_id});
+            body[*key] = json!(value);
             if let Some(profile) = &profile {
                 body["profile"] = json!(profile);
             }

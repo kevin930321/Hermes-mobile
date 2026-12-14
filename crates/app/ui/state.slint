@@ -7,6 +7,8 @@ export struct SessionEntry {
     age: string,
     pinned: bool,
     running: bool,
+    // Set on the first chat of a date group: "Today", "Yesterday", "Earlier".
+    group: string,
 }
 
 // One cell of a table. `weight` is the column's natural width in px at 100% text size; the
@@ -63,6 +65,19 @@ export struct AgentEntry {
     selected: bool,
     has-avatar: bool,
     avatar: image,
+}
+
+// One entry of the agent's task list. status: 0 pending · 1 in progress · 2 done · 3 cancelled.
+export struct TodoEntry {
+    text: string,
+    status: int,
+    depth: int,
+}
+
+// A prompt waiting behind the running turn.
+export struct QueueEntry {
+    id: string,
+    text: string,
 }
 
 export struct GalleryEntry {
@@ -173,6 +188,22 @@ export global App {
     in property <[GalleryEntry]> gallery;
     in property <[AttachmentEntry]> attachments;
 
+    // ---- above the composer: the task list and the queue ----
+    in property <[TodoEntry]> todos;
+    in property <string> todo-current;
+    in property <int> todo-done;
+    in-out property <bool> todos-open: false;
+    in property <[QueueEntry]> queue;
+
+    // ---- what the conversation has used ----
+    in property <bool> has-usage: false;
+    // 0–1 of the context window.
+    in property <float> usage-fill;
+    in property <string> usage-label;
+    in property <string> usage-context;
+    in property <string> usage-tokens;
+    in property <string> usage-cost;
+
     // ---- composing ----
     in property <[CompletionEntry]> completions;
     in property <[EffortEntry]> efforts;
@@ -230,6 +261,12 @@ export global App {
     callback open-link(string);
     callback toggle(string);
     callback select-agent(string);
+    callback steer-queued(string);
+    callback cancel-queued(string);
+    callback edit-queued(string);
+    callback archive-session(string);
+    callback compress();
+    callback copy-text(string);
     callback open-gallery();
     callback ask-photos();
     callback toggle-photo(string);

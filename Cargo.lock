@@ -1878,6 +1878,7 @@ dependencies = [
 name = "hermes-mobile"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "hermes-core",
  "image",
  "jni 0.21.1",

@@ -19,6 +19,8 @@ path = "src/main.rs"
 hermes-core = { path = "../core" }
 # The Android backend feature is safe to enable everywhere; it only compiles for Android.
 slint = { version = "1.18", features = ["backend-android-activity-06"] }
+# Message times and the chat list's date groups, in the device's time zone.
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # Agent avatars arrive as image files; screenshots are saved as PNG.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 

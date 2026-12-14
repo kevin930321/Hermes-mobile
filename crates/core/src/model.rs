@@ -12,6 +12,9 @@ pub enum ItemKind {
     Tool,
     Notice,
     Error,
+    /// A delegated child agent: `title` its goal, `detail` what it is doing, `text` its summary,
+    /// `tool_id` its subagent id, `status` how it ended.
+    Subagent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -418,6 +421,7 @@ impl Transcript {
                 }
                 changes.extend(self.close_thinking());
             }
+            ty if ty.starts_with("subagent.") => changes.extend(self.apply_subagent(ty, payload)),
             "tool.start" => {
                 changes.extend(self.close_assistant());
                 changes.extend(self.close_thinking());
@@ -532,11 +536,78 @@ impl Transcript {
     fn settle_running_tools(&mut self, interrupted: bool) -> Vec<Change> {
         let mut changes = Vec::new();
         for (idx, item) in self.items.iter_mut().enumerate() {
-            if item.kind == ItemKind::Tool && item.status == ToolStatus::Running {
+            if matches!(item.kind, ItemKind::Tool | ItemKind::Subagent) && item.status == ToolStatus::Running {
                 item.status = if interrupted { ToolStatus::Failed } else { ToolStatus::Done };
                 item.streaming = false;
                 changes.push(Change::Updated(idx));
             }
+        }
+        changes
+    }
+
+    /// A `subagent.*` frame: one row per child, updated as it works.
+    fn apply_subagent(&mut self, ty: &str, payload: &Value) -> Vec<Change> {
+        let mut changes = Vec::new();
+        let goal = s(payload, "goal").trim().to_string();
+        let mut key = s(payload, "subagent_id").to_string();
+        if key.is_empty() {
+            let index = payload.get("task_index").and_then(Value::as_i64).unwrap_or(0);
+            key = format!("{index}:{goal}");
+        }
+        let found = self.items.iter().rposition(|i| i.kind == ItemKind::Subagent && i.tool_id == key);
+        let idx = match found {
+            Some(idx) => idx,
+            None => {
+                if goal.is_empty() && ty != "subagent.start" && ty != "subagent.spawn_requested" {
+                    return changes;
+                }
+                changes.extend(self.close_assistant());
+                changes.extend(self.close_thinking());
+                let idx = self.push(ItemKind::Subagent, "");
+                let item = &mut self.items[idx];
+                item.tool_id = key;
+                item.status = ToolStatus::Running;
+                item.streaming = true;
+                changes.push(Change::Appended(idx));
+                idx
+            }
+        };
+        let item = &mut self.items[idx];
+        if !goal.is_empty() {
+            item.title = clip(&goal.replace('\n', " "), 120);
+        }
+        match ty {
+            "subagent.tool" => {
+                let tool = s(payload, "tool_name").replace('_', " ");
+                let preview = s(payload, "tool_preview").trim().replace('\n', " ");
+                item.detail = match (tool.is_empty(), preview.is_empty()) {
+                    (false, false) => clip(&format!("{tool} {preview}"), 120),
+                    (false, true) => tool,
+                    (true, _) => clip(&preview, 120),
+                };
+            }
+            "subagent.thinking" => item.detail = "thinking".into(),
+            "subagent.progress" => {
+                let text = s(payload, "text").trim().replace('\n', " ");
+                if !text.is_empty() {
+                    item.detail = clip(&text, 120);
+                }
+            }
+            "subagent.complete" => {
+                let status = s(payload, "status");
+                item.status = if matches!(status, "failed" | "error" | "timeout" | "interrupted") { ToolStatus::Failed } else { ToolStatus::Done };
+                item.streaming = false;
+                item.detail = if item.status == ToolStatus::Failed { status.to_string() } else { String::new() };
+                let summary = s(payload, "summary").trim();
+                if !summary.is_empty() {
+                    item.text = summary.to_string();
+                }
+                item.duration = payload.get("duration_seconds").and_then(Value::as_f64);
+            }
+            _ => {}
+        }
+        if !changes.iter().any(|c| *c == Change::Appended(idx)) {
+            changes.push(Change::Updated(idx));
         }
         changes
     }
@@ -575,6 +646,28 @@ mod tests {
         assert_eq!(t.items[1].text, "Hello");
         assert!(!t.items[1].streaming);
         assert_eq!(kinds(&t), vec![ItemKind::User, ItemKind::Assistant]);
+    }
+
+    #[test]
+    fn subagents_get_one_row_each() {
+        let mut t = Transcript::new();
+        t.push_user("research");
+        t.apply_event("message.start", &json!({}));
+        t.apply_event("subagent.start", &json!({"goal": "Find docs", "task_count": 2, "task_index": 0, "subagent_id": "s1"}));
+        t.apply_event("subagent.start", &json!({"goal": "Find code", "task_count": 2, "task_index": 1, "subagent_id": "s2"}));
+        t.apply_event(
+            "subagent.tool",
+            &json!({"goal": "Find docs", "task_count": 2, "task_index": 0, "subagent_id": "s1", "tool_name": "web_search", "tool_preview": "hermes"}),
+        );
+        t.apply_event("subagent.complete", &json!({"goal": "Find docs", "task_count": 2, "task_index": 0, "subagent_id": "s1", "status": "completed", "summary": "Found it", "duration_seconds": 4.0}));
+        let subs: Vec<&Item> = t.items.iter().filter(|i| i.kind == ItemKind::Subagent).collect();
+        assert_eq!(subs.len(), 2);
+        assert_eq!(subs[0].title, "Find docs");
+        assert_eq!(subs[0].status, ToolStatus::Done);
+        assert_eq!(subs[0].text, "Found it");
+        assert_eq!(subs[1].status, ToolStatus::Running);
+        t.settle();
+        assert_eq!(t.items.iter().filter(|i| i.kind == ItemKind::Subagent).last().unwrap().status, ToolStatus::Failed);
     }
 
     #[test]
