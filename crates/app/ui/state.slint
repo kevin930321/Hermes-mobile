@@ -343,7 +343,8 @@ export global App {
     callback rename-chat(string, string);
     callback delete-chat(string);
     callback pin-chat(string, bool);
-    callback set-dark(bool);
+    // 0 system · 1 dark · 2 light
+    callback set-theme(int);
     callback set-chat-scale(float);
     callback set-zh(bool);
     callback open-link(string);

@@ -216,13 +216,13 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         let send = send.clone();
         move |id, pinned| send(Command::Pin { id: id.to_string(), pinned })
     });
-    app.on_set_dark({
+    app.on_set_theme({
         let (send, weak) = (send.clone(), weak.clone());
-        move |dark| {
+        move |mode| {
             if let Some(window) = weak.upgrade() {
-                window.global::<Theme>().set_dark(dark);
+                window.global::<Theme>().set_mode(mode);
             }
-            send(Command::SetTheme(if dark { "dark" } else { "light" }.to_string()));
+            send(Command::SetTheme(theme_name(mode).to_string()));
         }
     });
     app.on_set_chat_scale({
@@ -260,6 +260,23 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
 }
 
 /// Put a canned screen on the window (screenshots, the emulator job, design work).
+/// The stored name of a theme mode, and back: `system` follows Android's dark setting.
+pub(crate) fn theme_name(mode: i32) -> &'static str {
+    match mode {
+        1 => "dark",
+        2 => "light",
+        _ => "system",
+    }
+}
+
+pub(crate) fn theme_mode(name: &str) -> i32 {
+    match name {
+        "dark" => 1,
+        "light" => 2,
+        _ => 0,
+    }
+}
+
 pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
     // `light-<scene>` is the scene in the light theme.
     let (light, scene) = match scene.strip_prefix("light-") {
@@ -273,7 +290,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
     app.set_todos_open(false);
     app.set_page(0);
     app.set_files_open(false);
-    window.global::<Theme>().set_dark(true);
+    window.global::<Theme>().set_mode(1);
     window.global::<Tr>().set_zh(false);
     let updates = match scene {
         "signin" => vec![
@@ -368,7 +385,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
                 download: false,
             });
         }),
-        "light" => window.global::<Theme>().set_dark(false),
+        "light" => window.global::<Theme>().set_mode(2),
         "more" => app.set_overlay(13),
         "view" => app.set_overlay(14),
         "zh" => {
@@ -377,9 +394,8 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         _ => {}
     }
-    if light {
-        window.global::<Theme>().set_dark(false);
-    }
+    // Scenes are drawn dark unless named light, whatever the host's own scheme is.
+    window.global::<Theme>().set_mode(if light || scene == "light" { 2 } else { 1 });
 }
 
 /// Create the window and run until it closes.

@@ -61,7 +61,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            theme: "dark".into(),
+            theme: "system".into(),
             chat_scale: 1.0,
             language: String::new(),
             artwork: 0,
@@ -134,7 +134,7 @@ mod tests {
         {
             let mut store = Store::open(Some(dir.clone()));
             assert!(store.connection().is_none());
-            assert_eq!(store.settings().theme, "dark");
+            assert_eq!(store.settings().theme, "system");
             store.set_connection(Some(Saved { url: "http://box:9120".into(), mode: AuthMode::Bearer, access_token: "at".into(), ..Default::default() }));
             store.update_settings(|s| s.chat_scale = 1.25);
         }
@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(store.settings().theme, "light");
         assert_eq!(store.settings().chat_scale, 1.0);
         std::fs::write(dir.join("hermes-mobile.json"), "{broken").unwrap();
-        assert_eq!(Store::open(Some(dir.clone())).settings().theme, "dark");
+        assert_eq!(Store::open(Some(dir.clone())).settings().theme, "system");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

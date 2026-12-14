@@ -13,6 +13,30 @@ export component Icon inherits Image {
     colorize: tint;
 }
 
+// The stage's fill: the plain navy, or on paper the webapp's stage noise tiled over it.
+export component StageFill inherits Rectangle {
+    background: Theme.stage;
+    if !Theme.dark: Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../assets/brand/noise-light-stage.png");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+}
+
+// The sidebar panel's fill: its own noise in both themes.
+export component PanelFill inherits Rectangle {
+    background: Theme.sidebar;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.dark ? @image-url("../assets/brand/noise-dark.png") : @image-url("../assets/brand/noise-light.png");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+}
+
 // A chrome button of the chat bar: 44px, 3px, the chrome fill, a 16px glyph at the chrome ink;
 // held (or its menu open) it takes the pressed fill and the stronger ink.
 export component Tile inherits Rectangle {

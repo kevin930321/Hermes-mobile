@@ -3,17 +3,23 @@
 // compact width class. Every colour below is the result of the corresponding `color-mix()`
 // formula; nothing here is invented.
 
+import { Palette } from "std-widgets.slint";
+
 export global Theme {
-    in-out property <bool> dark: true;
+    // 0 follows the system (as the webapp does) · 1 dark · 2 light
+    in-out property <int> mode: 0;
+    out property <bool> dark: root.mode == 0 ? Palette.color-scheme != ColorScheme.light : root.mode == 1;
     // The desktop app's "Chat Text Size": conversation text only, 110% by default.
     in-out property <float> chat-scale: 1.0;
 
     // Surfaces: canvas -> veiled stage -> cards. Depth is ink layers and hairlines, not shadows.
     out property <color> canvas: dark ? #0d0d1b : #f2f2f2;
-    out property <color> stage: dark ? #0e0e23 : #f5f5f5;
+    // Light stages carry the webapp's paper noise (StageFill), which takes this down to ~#f4f4f4.
+    out property <color> stage: dark ? #0e0e23 : #f9f9f9;
     out property <color> stage-new: dark ? #0e0e23 : #f6f6f6;
     out property <color> stage-solid: dark ? #0e0e23 : #f5f5f5;
-    out property <color> sidebar: dark ? #101029 : #fcfcfc;
+    // Under the panel noise: ~#101029 on navy, ~#fcfcfc on paper.
+    out property <color> sidebar: dark ? #05051f : #fefefe;
     // The global rail beside the sidebar.
     out property <color> rail: dark ? #0d0d1b : #f2f2f2;
     out property <color> composer: dark ? #171730 : #fffffe;
@@ -102,6 +108,7 @@ export global Tr {
     out property <string> theme: zh ? "色彩模式" : "Color mode";
     out property <string> dark: zh ? "深色" : "Dark";
     out property <string> light: zh ? "淺色" : "Light";
+    out property <string> system: zh ? "系統" : "System";
     out property <string> chat-text-size: zh ? "對話文字大小" : "Chat text size";
     out property <string> language: zh ? "語言" : "Language";
     out property <string> connection: zh ? "連線" : "Connection";

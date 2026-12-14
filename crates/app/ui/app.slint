@@ -6,7 +6,7 @@
 
 import { Theme, Tr } from "theme.slint";
 import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton, Switch, MenuPanel, MenuItem, MenuSeparator, MenuLabel } from "widgets.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton, Switch, MenuPanel, MenuItem, MenuSeparator, MenuLabel, StageFill, PanelFill } from "widgets.slint";
 import { SkillsPage, MemoryPage, ConfigPage, FilesPanel, EditorSheet } from "pages.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
@@ -39,11 +39,10 @@ component Wordmark inherits VerticalLayout {
 
 // Two choices sharing one track; the selected one wears the brand selection.
 component Segmented inherits Rectangle {
-    in property <string> first;
-    in property <string> second;
-    in property <bool> second-selected;
-    callback picked(bool);
-    width: 168px;
+    in property <[string]> labels;
+    in property <int> selected;
+    callback picked(int);
+    width: root.labels.length * 70px;
     height: 34px;
     border-radius: 3px;
     background: Theme.field;
@@ -52,8 +51,8 @@ component Segmented inherits Rectangle {
     HorizontalLayout {
         padding: 2px;
         spacing: 2px;
-        for label[index] in [root.first, root.second]: Rectangle {
-            property <bool> selected: (index == 1) == root.second-selected;
+        for label[index] in root.labels: Rectangle {
+            property <bool> selected: index == root.selected;
             horizontal-stretch: 1;
             border-radius: 2px;
             background: self.selected ? Theme.brand-selected : transparent;
@@ -65,7 +64,7 @@ component Segmented inherits Rectangle {
             }
             TouchArea {
                 clicked => {
-                    root.picked(index == 1);
+                    root.picked(index);
                 }
             }
         }
@@ -264,6 +263,7 @@ export component AppWindow inherits Window {
         // ---- the workspace ----
         Rectangle {
             visible: App.screen == 2;
+            StageFill { }
             // Under the system's status bar: the canvas, running on into the 6px strip.
             Rectangle {
                 y: 0px;
@@ -1117,8 +1117,8 @@ export component AppWindow inherits Window {
             y: root.top-inset + 6px;
             width: root.width;
             height: root.height - self.y - root.bottom-inset;
-            background: Theme.stage;
             clip: true;
+            StageFill { }
             TouchArea { }
             if App.page == 1: SkillsPage { }
             if App.page == 2: MemoryPage { }
@@ -1383,6 +1383,7 @@ export component AppWindow inherits Window {
                 easing: ease-out;
             }
             TouchArea { }
+            PanelFill { }
             HorizontalLayout {
                 // The global rail: the wing badge, then the destinations; settings at the foot.
                 Rectangle {
@@ -1738,21 +1739,20 @@ export component AppWindow inherits Window {
             }
         }
         Rectangle {
-            x: App.files-open ? root.width - self.width : root.width + 4px;
+            x: App.files-open ? root.width - self.width : root.width + 24px;
             y: 0px;
             width: min(root.width - 40px, 400px);
             height: root.height;
             background: Theme.sidebar;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: Theme.dark ? #00000080 : #00000014;
             animate x {
                 duration: 240ms;
                 easing: ease-out;
             }
             TouchArea { }
-            Rectangle {
-                x: 0px;
-                width: 1px;
-                background: Theme.ink-10;
-            }
+            PanelFill { }
             FilesPanel {
                 top-inset: root.top-inset;
                 bottom-inset: root.bottom-safe;
@@ -2430,7 +2430,7 @@ export component AppWindow inherits Window {
 
         // Settings: on compact a page is the whole window.
         if App.overlay == 5: Rectangle {
-            background: Theme.stage;
+            StageFill { }
             TouchArea { }
             VerticalLayout {
                 padding-top: root.top-inset + 6px;
@@ -2483,11 +2483,10 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     alignment: center;
                                     Segmented {
-                                        first: Tr.dark;
-                                        second: Tr.light;
-                                        second-selected: !Theme.dark;
-                                        picked(light) => {
-                                            App.set-dark(!light);
+                                        labels: [Tr.system, Tr.dark, Tr.light];
+                                        selected: Theme.mode;
+                                        picked(index) => {
+                                            App.set-theme(index);
                                         }
                                     }
                                 }
@@ -2525,11 +2524,10 @@ export component AppWindow inherits Window {
                                 VerticalLayout {
                                     alignment: center;
                                     Segmented {
-                                        first: "English";
-                                        second: "中文";
-                                        second-selected: Tr.zh;
-                                        picked(zh) => {
-                                            App.set-zh(zh);
+                                        labels: ["English", "中文"];
+                                        selected: Tr.zh ? 1 : 0;
+                                        picked(index) => {
+                                            App.set-zh(index == 1);
                                         }
                                     }
                                 }

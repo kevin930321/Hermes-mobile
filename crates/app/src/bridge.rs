@@ -505,7 +505,7 @@ impl Ui {
                 }
             }
             Update::Settings(settings) => {
-                window.global::<Theme>().set_dark(settings.theme != "light");
+                window.global::<Theme>().set_mode(crate::theme_mode(&settings.theme));
                 window.global::<Theme>().set_chat_scale(settings.chat_scale.clamp(0.8, 1.6));
                 let zh = match settings.language.as_str() {
                     "zh-TW" => true,
