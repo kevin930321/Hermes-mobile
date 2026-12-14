@@ -7,14 +7,14 @@
 use crate::auth::{self, AuthError};
 use crate::model::{Change, Item, Transcript};
 use crate::protocol::{
-    error_frame, parse_incoming, parse_model_options, parse_prompt, parse_request_prompt, parse_session_rows, parse_snapshot, request_frame, result_frame,
-    Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot, CLIENT_NAME,
+    data_url_bytes, error_frame, parse_incoming, parse_model_options, parse_profiles, parse_prompt, parse_request_prompt, parse_session_rows, parse_snapshot,
+    request_frame, result_frame, Agent, Incoming, Prompt, ProviderModels, RpcError, SessionRow, Snapshot, CLIENT_NAME,
 };
 use crate::store::{AuthMode, Saved, Settings, Store};
 use crate::util::{clip, encode_component, normalize_base_url, uuid_v4, ws_url};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
@@ -49,6 +49,8 @@ pub enum Command {
     Reconnect,
     RefreshSessions,
     Search(String),
+    /// Switch to another agent (Hermes profile): its conversations, its new chats.
+    SelectAgent(String),
     OpenSession(String),
     NewSession,
     Send(String),
@@ -127,6 +129,16 @@ pub enum Update {
     ItemAppended(Item),
     ItemUpdated(usize, Item),
     Prompt(Option<Prompt>),
+    /// The gateway's agents and which one is picked (new chats go to it, its chats are listed).
+    Agents {
+        agents: Vec<Agent>,
+        selected: String,
+    },
+    /// An agent's avatar image (PNG, JPEG, WebP or GIF bytes).
+    Avatar {
+        profile: String,
+        data: Vec<u8>,
+    },
     Models {
         providers: Vec<ProviderModels>,
         model: String,
@@ -151,7 +163,15 @@ enum Internal {
     AuthExpired(u64, String),
     HandshakeTimeout(u64),
     Reconnect(u64),
-    Rest { deleted: Option<String>, result: Result<(), String> },
+    Rest {
+        deleted: Option<String>,
+        result: Result<(), String>,
+    },
+    /// `/api/profiles/sessions`: every agent's conversations, and each agent's total.
+    Listed {
+        query: String,
+        result: Result<(Vec<SessionRow>, HashMap<String, i64>), String>,
+    },
 }
 
 enum Msg {
@@ -163,6 +183,8 @@ enum Pending {
     Hello,
     Describe,
     List,
+    Profiles,
+    Avatar(String),
     Resume { stored_id: String },
     Create { first_prompt: String },
     Submit,
@@ -175,6 +197,8 @@ enum Pending {
 
 #[derive(Debug, Clone, Default)]
 struct Current {
+    /// The agent (profile) the conversation belongs to; empty when the gateway has no agents list.
+    profile: String,
     stored_id: String,
     live_id: String,
     subscription: String,
@@ -256,6 +280,17 @@ struct Actor {
     default_model: String,
     version: String,
     sign_in: Option<tokio::task::JoinHandle<()>>,
+    agents: Vec<Agent>,
+    /// The picked agent's profile name.
+    agent: String,
+    /// Picked by the person (or remembered from last time), not guessed.
+    agent_chosen: bool,
+    /// Agent totals from the cross-profile list.
+    totals: HashMap<String, i64>,
+    /// `/api/profiles/sessions` answered before (None: not tried yet); without it the list comes
+    /// from the socket, one agent at a time.
+    rest_list: Option<bool>,
+    avatars_asked: HashSet<String>,
 }
 
 fn workspace_label(cwd: &str) -> String {
@@ -296,6 +331,12 @@ impl Actor {
             default_model: String::new(),
             version: String::new(),
             sign_in: None,
+            agents: Vec::new(),
+            agent: String::new(),
+            agent_chosen: false,
+            totals: HashMap::new(),
+            rest_list: None,
+            avatars_asked: HashSet::new(),
         }
     }
 
@@ -406,15 +447,60 @@ impl Actor {
     fn after_describe(&mut self) {
         self.attempt = 0;
         self.set_phase(Phase::Online);
-        self.request_list();
-        self.request("model.options", json!({}), Pending::Models);
+        if self.legacy {
+            self.request_list();
+            self.request_models();
+        } else {
+            // The list and the models are per agent: they follow once the agents are known.
+            self.request("profiles.list", json!({}), Pending::Profiles);
+        }
         let wanted = self.resume_after_connect.take().or_else(|| self.cur.as_ref().filter(|c| !c.stored_id.is_empty()).map(|c| c.stored_id.clone()));
         if let Some(id) = wanted {
             self.request_resume(&id);
         }
     }
 
+    /// The profile a request about the open conversation (or a new one) carries.
+    fn profile_for(&self, cur: Option<&Current>) -> Option<String> {
+        if self.legacy || self.agents.is_empty() {
+            return None;
+        }
+        let profile = cur.map(|c| c.profile.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| self.agent.clone());
+        (!profile.is_empty()).then_some(profile)
+    }
+
+    fn request_models(&mut self) {
+        // Only providers the person configured, as the desktop's chat picker shows them.
+        let mut params = json!({"explicit_only": true});
+        match self.cur.as_ref().filter(|c| !c.live_id.is_empty()) {
+            // A session's catalog is scoped by the session itself.
+            Some(cur) => params["session_id"] = json!(cur.live_id),
+            None => {
+                if let Some(profile) = self.profile_for(None) {
+                    params["profile"] = json!(profile);
+                }
+            }
+        }
+        self.request("model.options", params, Pending::Models);
+    }
+
     fn request_list(&mut self) {
+        self.list_stale = false;
+        self.last_list = Instant::now();
+        if self.rest_list != Some(false) && !self.legacy {
+            if let Some(saved) = self.store.connection().cloned() {
+                let (http, tx, gen, query) = (self.http.clone(), self.tx.clone(), self.gen, self.query.trim().to_string());
+                tokio::spawn(async move {
+                    let result = list_all_profiles(&http, saved, &query, &tx, gen).await;
+                    let _ = tx.send(Msg::Int(Internal::Listed { query, result }));
+                });
+                return;
+            }
+        }
+        self.request_list_ws();
+    }
+
+    fn request_list_ws(&mut self) {
         let mut params = json!({"limit": 80});
         if !self.legacy {
             params["scope"] = json!("stored");
@@ -422,9 +508,10 @@ impl Actor {
             if !self.query.trim().is_empty() {
                 params["query"] = json!(self.query.trim());
             }
+            if let Some(profile) = self.profile_for(None) {
+                params["profile"] = json!(profile);
+            }
         }
-        self.list_stale = false;
-        self.last_list = Instant::now();
         self.request("session.list", params, Pending::List);
     }
 
@@ -433,7 +520,53 @@ impl Actor {
         if !self.legacy {
             params["display_projection"] = json!(true);
         }
+        let cur = self.cur.as_ref().filter(|c| c.stored_id == stored_id);
+        if let Some(profile) = self.profile_for(cur) {
+            params["profile"] = json!(profile);
+        }
         self.request("session.resume", params, Pending::Resume { stored_id: stored_id.to_string() });
+    }
+
+    /// The sidebar shows the picked agent's conversations.
+    fn emit_sessions(&self) {
+        let rows: Vec<SessionRow> = if self.agents.is_empty() {
+            self.sessions.clone()
+        } else {
+            self.sessions.iter().filter(|s| s.profile.is_empty() || s.profile == self.agent).cloned().collect()
+        };
+        self.emit(Update::Sessions(rows));
+    }
+
+    fn emit_agents(&self) {
+        let agents: Vec<Agent> = self
+            .agents
+            .iter()
+            .map(|a| {
+                let listed = self.sessions.iter().filter(|s| s.profile == a.name).count() as i64;
+                Agent { chats: self.totals.get(&a.name).copied().unwrap_or(listed).max(listed), ..a.clone() }
+            })
+            .collect();
+        self.emit(Update::Agents { agents, selected: self.agent.clone() });
+    }
+
+    fn set_agent(&mut self, name: String, chosen: bool) {
+        if name == self.agent {
+            self.agent_chosen |= chosen;
+            return;
+        }
+        self.agent = name.clone();
+        self.agent_chosen |= chosen;
+        if chosen {
+            self.store.update_settings(|s| s.agent = name);
+        }
+        self.emit_agents();
+        self.emit_sessions();
+        if self.cur.is_none() {
+            // A new chat goes to the picked agent, with that agent's models.
+            self.draft_model = None;
+            self.emit_view();
+            self.request_models();
+        }
     }
 
     fn heartbeat(&mut self) {
@@ -607,8 +740,15 @@ impl Actor {
                 self.draft_model = None;
                 self.default_model.clear();
                 self.resume_after_connect = None;
+                self.agents.clear();
+                self.agent.clear();
+                self.agent_chosen = false;
+                self.totals.clear();
+                self.rest_list = None;
+                self.avatars_asked.clear();
                 self.reset_conversation();
                 self.emit(Update::Sessions(Vec::new()));
+                self.emit(Update::Agents { agents: Vec::new(), selected: String::new() });
                 self.emit_view();
                 self.set_phase(Phase::SignedOut);
             }
@@ -629,6 +769,11 @@ impl Actor {
                     self.request_list();
                 }
             }
+            Command::SelectAgent(name) => {
+                if self.agents.iter().any(|a| a.name == name) {
+                    self.set_agent(name, true);
+                }
+            }
             Command::OpenSession(id) => self.open_session(id),
             Command::NewSession => {
                 self.detach_current();
@@ -646,6 +791,9 @@ impl Actor {
                 if !self.legacy {
                     params["execution_generation"] = json!(cur.generation);
                 }
+                if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+                    params["profile"] = json!(profile);
+                }
                 self.request("session.interrupt", params, Pending::Interrupt);
             }
             Command::Approve { choice } => self.answer_prompt(false, choice),
@@ -658,13 +806,7 @@ impl Actor {
             }
             Command::Pin { id, pinned } => self.spawn_rest(RestOp::Pin { id, pinned }),
             Command::Delete { id } => self.spawn_rest(RestOp::Delete { id }),
-            Command::LoadModels => {
-                let mut params = json!({});
-                if let Some(cur) = self.cur.as_ref().filter(|c| !c.live_id.is_empty()) {
-                    params["session_id"] = json!(cur.live_id);
-                }
-                self.request("model.options", params, Pending::Models);
-            }
+            Command::LoadModels => self.request_models(),
             Command::SetModel { provider, model } => self.set_model(provider, model),
             Command::SetTheme(theme) => self.store.update_settings(|s| s.theme = theme),
             Command::SetChatScale(scale) => self.store.update_settings(|s| s.chat_scale = scale.clamp(0.8, 1.6)),
@@ -700,13 +842,17 @@ impl Actor {
 
     fn spawn_rest(&mut self, op: RestOp) {
         let Some(saved) = self.store.connection().cloned() else { return };
+        let id = match &op {
+            RestOp::Rename { id, .. } | RestOp::Pin { id, .. } | RestOp::Delete { id } => id.clone(),
+        };
+        let profile = self.sessions.iter().find(|s| s.id == id).map(|s| s.profile.clone()).filter(|p| !p.is_empty()).or_else(|| self.profile_for(None));
         let (http, tx, gen) = (self.http.clone(), self.tx.clone(), self.gen);
         tokio::spawn(async move {
             let deleted = match &op {
                 RestOp::Delete { id } => Some(id.clone()),
                 _ => None,
             };
-            let result = rest_mutation(&http, saved, op, &tx, gen).await;
+            let result = rest_mutation(&http, saved, op, profile, &tx, gen).await;
             let _ = tx.send(Msg::Int(Internal::Rest { deleted, result }));
         });
     }
@@ -719,8 +865,10 @@ impl Actor {
             return;
         }
         self.detach_current();
-        let title = self.sessions.iter().find(|s| s.id == id).map(|s| s.title.clone()).unwrap_or_default();
-        self.cur = Some(Current { stored_id: id.clone(), title, loading: true, ..Default::default() });
+        let row = self.sessions.iter().find(|s| s.id == id);
+        let title = row.map(|s| s.title.clone()).unwrap_or_default();
+        let profile = row.map(|s| s.profile.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| self.agent.clone());
+        self.cur = Some(Current { profile, stored_id: id.clone(), title, loading: true, ..Default::default() });
         self.reset_conversation();
         self.emit_view();
         if self.ws.is_some() && self.phase == Phase::Online {
@@ -746,7 +894,7 @@ impl Actor {
         match opening {
             None => {
                 // A new chat exists on the gateway only from its first message.
-                self.cur = Some(Current { loading: true, running: true, ..Default::default() });
+                self.cur = Some(Current { profile: self.agent.clone(), loading: true, running: true, ..Default::default() });
                 self.transcript.clear();
                 self.dirty.clear();
                 self.transcript.push_user(&text);
@@ -765,6 +913,10 @@ impl Actor {
                     if self.create_params.iter().any(|p| p == "client") {
                         params["client"] = json!({"name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION")});
                     }
+                }
+                if let Some(profile) = self.profile_for(None) {
+                    // RT-26 in the desktop: the picked profile always rides, `default` included.
+                    params["profile"] = json!(profile);
                 }
                 if let Some((provider, model)) = self.draft_model.clone() {
                     let allowed = |key: &str| self.legacy || self.create_params.iter().any(|p| p == key);
@@ -795,11 +947,14 @@ impl Actor {
         cur.running = true;
         cur.status.clear();
         let live = cur.live_id.clone();
-        let params = if self.legacy {
+        let mut params = if self.legacy {
             json!({"session_id": live, "text": text, "submission_id": uuid_v4()})
         } else {
             json!({"session_id": live, "text": text, "input_id": uuid_v4()})
         };
+        if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+            params["profile"] = json!(profile);
+        }
         if !self.request("prompt.submit", params, Pending::Submit) {
             let change = self.transcript.push_error("Not connected: the message was not sent");
             self.apply_changes(vec![change]);
@@ -835,6 +990,9 @@ impl Actor {
             "clarify.respond"
         } else {
             params["choice"] = json!(answer);
+            if let Some(profile) = self.profile_for(self.cur.as_ref()) {
+                params["profile"] = json!(profile);
+            }
             "approval.respond"
         };
         self.request(method, params, Pending::Respond);
@@ -885,8 +1043,15 @@ impl Actor {
                         self.drop_connection();
                         self.cur = None;
                         self.sessions.clear();
+                        self.agents.clear();
+                        self.agent.clear();
+                        self.agent_chosen = false;
+                        self.totals.clear();
+                        self.rest_list = None;
+                        self.avatars_asked.clear();
                         self.reset_conversation();
                         self.emit(Update::Sessions(Vec::new()));
+                        self.emit(Update::Agents { agents: Vec::new(), selected: String::new() });
                         self.emit(Update::Connection { url: saved.url.clone(), user: saved.user.clone(), version: self.version.clone() });
                         self.store.set_connection(Some(saved));
                         self.attempt = 0;
@@ -967,11 +1132,28 @@ impl Actor {
                 self.set_phase(Phase::SignedOut);
                 self.emit(Update::SignInError(message));
             }
+            Internal::Listed { query, result } => {
+                if query != self.query.trim() {
+                    return; // the search moved on
+                }
+                match result {
+                    Ok((rows, totals)) => {
+                        self.rest_list = Some(true);
+                        self.totals = totals;
+                        self.adopt_rows(rows);
+                    }
+                    Err(_) => {
+                        // An older gateway, or a sign-in REST does not take: list over the socket.
+                        self.rest_list = Some(false);
+                        self.request_list_ws();
+                    }
+                }
+            }
             Internal::Rest { deleted, result } => match result {
                 Ok(()) => {
                     if let Some(id) = deleted {
                         self.sessions.retain(|s| s.id != id);
-                        self.emit(Update::Sessions(self.sessions.clone()));
+                        self.emit_sessions();
                         if self.cur.as_ref().map(|c| c.stored_id == id).unwrap_or(false) {
                             self.cur = None;
                             self.reset_conversation();
@@ -1023,7 +1205,7 @@ impl Actor {
                 }
                 if let Some(row) = self.sessions.iter_mut().find(|s| s.id == stored) {
                     row.title = title.clone();
-                    self.emit(Update::Sessions(self.sessions.clone()));
+                    self.emit_sessions();
                 } else {
                     self.list_stale = true;
                 }
@@ -1166,21 +1348,46 @@ impl Actor {
             }
             (Pending::List, Ok(v)) => {
                 let mut rows = parse_session_rows(&v);
-                // Pinned first; the gateway's own order (most recent first) otherwise.
-                rows.sort_by_key(|r| !r.pinned);
-                self.sessions = rows;
-                self.emit(Update::Sessions(self.sessions.clone()));
-                // A conversation opened before its row arrived takes its title from the list.
-                let mut retitled = false;
-                if let Some(cur) = self.cur.as_mut().filter(|c| c.title.is_empty() && !c.stored_id.is_empty()) {
-                    if let Some(row) = self.sessions.iter().find(|s| s.id == cur.stored_id && !s.title.is_empty()) {
-                        cur.title = row.title.clone();
-                        retitled = true;
+                // The socket lists one agent: the one asked about.
+                for row in rows.iter_mut().filter(|r| r.profile.is_empty()) {
+                    row.profile = self.agent.clone();
+                }
+                self.adopt_rows(rows);
+            }
+            (Pending::Profiles, Ok(v)) => {
+                self.agents = parse_profiles(&v);
+                let saved = self.store.settings().agent.clone();
+                let pick = if self.agents.iter().any(|a| a.name == self.agent) {
+                    self.agent.clone()
+                } else if self.agents.iter().any(|a| a.name == saved) {
+                    self.agent_chosen = true;
+                    saved
+                } else {
+                    self.agents.iter().find(|a| a.is_default).or(self.agents.first()).map(|a| a.name.clone()).unwrap_or_default()
+                };
+                self.agent = pick;
+                self.emit_agents();
+                for agent in self.agents.clone() {
+                    if agent.has_avatar && self.avatars_asked.insert(agent.name.clone()) {
+                        self.request("profiles.get_asset", json!({"name": agent.name, "asset": "avatar"}), Pending::Avatar(agent.name.clone()));
                     }
                 }
-                if retitled {
-                    self.emit_view();
+                self.request_list();
+                self.request_models();
+            }
+            (Pending::Profiles, Err(_)) => {
+                // No agents list: one agent, the gateway's own.
+                self.agents.clear();
+                self.request_list();
+                self.request_models();
+            }
+            (Pending::Avatar(profile), Ok(v)) => {
+                if let Some(data) = v.get("data").and_then(Value::as_str).and_then(data_url_bytes) {
+                    self.emit(Update::Avatar { profile, data });
                 }
+            }
+            (Pending::Avatar(profile), Err(_)) => {
+                self.avatars_asked.remove(&profile);
             }
             (Pending::List, Err(e)) => self.toast(format!("Could not load conversations: {}", e.message)),
             (Pending::Resume { stored_id }, Ok(v)) => {
@@ -1260,6 +1467,41 @@ impl Actor {
         }
     }
 
+    fn adopt_rows(&mut self, mut rows: Vec<SessionRow>) {
+        // Pinned first; the gateway's own order (most recent first) otherwise.
+        rows.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.last_active.partial_cmp(&a.last_active).unwrap_or(std::cmp::Ordering::Equal)));
+        self.sessions = rows;
+        if !self.agent_chosen && !self.agents.is_empty() && self.query.trim().is_empty() {
+            // Nothing picked yet and the default agent is idle: open on the agent with the most
+            // recent conversation, the one the person is using.
+            let has_own = self.sessions.iter().any(|s| s.profile == self.agent);
+            let latest = self
+                .sessions
+                .iter()
+                .filter(|s| !s.profile.is_empty())
+                .max_by(|a, b| a.last_active.partial_cmp(&b.last_active).unwrap_or(std::cmp::Ordering::Equal));
+            if let Some(latest) = latest {
+                if !has_own && latest.profile != self.agent && self.agents.iter().any(|a| a.name == latest.profile) {
+                    let name = latest.profile.clone();
+                    self.set_agent(name, false);
+                }
+            }
+        }
+        self.emit_agents();
+        self.emit_sessions();
+        // A conversation opened before its row arrived takes its title from the list.
+        let mut retitled = false;
+        if let Some(cur) = self.cur.as_mut().filter(|c| c.title.is_empty() && !c.stored_id.is_empty()) {
+            if let Some(row) = self.sessions.iter().find(|s| s.id == cur.stored_id && !s.title.is_empty()) {
+                cur.title = row.title.clone();
+                retitled = true;
+            }
+        }
+        if retitled {
+            self.emit_view();
+        }
+    }
+
     fn fail_new_chat(&mut self, message: &str) {
         self.transcript.awaiting_start = false;
         self.cur = None;
@@ -1274,7 +1516,9 @@ impl Actor {
         let previous_title = self.cur.as_ref().map(|c| c.title.clone()).unwrap_or_default();
         let listed_title = self.sessions.iter().find(|s| s.id == snapshot.stored_id).map(|s| s.title.clone()).unwrap_or_default();
         let title = [listed_title, snapshot.title.clone(), previous_title].into_iter().find(|t| !t.trim().is_empty()).unwrap_or_default();
+        let profile = self.cur.as_ref().map(|c| c.profile.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| self.agent.clone());
         self.cur = Some(Current {
+            profile,
             stored_id: snapshot.stored_id.clone(),
             live_id: snapshot.session_id.clone(),
             subscription: snapshot.subscription_id.clone(),
@@ -1427,18 +1671,66 @@ async fn run_connection(gen: u64, mut saved: Saved, http: reqwest::Client, tx: U
     }
 }
 
-async fn rest_mutation(http: &reqwest::Client, mut saved: Saved, op: RestOp, tx: &UnboundedSender<Msg>, gen: u64) -> Result<(), String> {
+/// Every agent's conversations in one read (`GET /api/profiles/sessions`), as the desktop's
+/// sidebar loads them, with each agent's total.
+async fn list_all_profiles(
+    http: &reqwest::Client,
+    mut saved: Saved,
+    query: &str,
+    tx: &UnboundedSender<Msg>,
+    gen: u64,
+) -> Result<(Vec<SessionRow>, HashMap<String, i64>), String> {
+    ensure_fresh(http, &mut saved, tx, gen, false).await.map_err(|e| e.message().to_string())?;
+    let mut url = format!("{}/api/profiles/sessions?limit=200&offset=0&order=recent&archived=exclude&exclude_sources=cron", saved.url);
+    if !query.is_empty() {
+        url.push_str(&format!("&search={}", encode_component(query)));
+    }
+    let mut request = http.get(url);
+    if let Some(bearer) = saved.bearer() {
+        request = request.bearer_auth(bearer);
+        if saved.mode == AuthMode::Token {
+            request = request.header("X-Hermes-Session-Token", bearer);
+        }
+    }
+    let resp = request.send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let v: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let totals = v
+        .get("profile_totals")
+        .and_then(Value::as_object)
+        .map(|m| m.iter().filter_map(|(k, n)| n.as_i64().map(|n| (k.clone(), n))).collect())
+        .unwrap_or_default();
+    Ok((parse_session_rows(&v), totals))
+}
+
+async fn rest_mutation(
+    http: &reqwest::Client,
+    mut saved: Saved,
+    op: RestOp,
+    profile: Option<String>,
+    tx: &UnboundedSender<Msg>,
+    gen: u64,
+) -> Result<(), String> {
     ensure_fresh(http, &mut saved, tx, gen, false).await.map_err(|e| e.message().to_string())?;
     let authed = |req: reqwest::RequestBuilder| match saved.bearer() {
+        Some(bearer) if saved.mode == AuthMode::Token => req.bearer_auth(bearer).header("X-Hermes-Session-Token", bearer),
         Some(bearer) => req.bearer_auth(bearer),
         None => req,
     };
+    // Each agent keeps its own conversations: name the one this belongs to.
+    let scope = profile.as_deref().map(|p| format!("profile={}", encode_component(p)));
     let id = match &op {
         RestOp::Rename { id, .. } | RestOp::Pin { id, .. } | RestOp::Delete { id } => id.clone(),
     };
     let base = format!("{}/api/sessions/{}", saved.url, encode_component(&id));
     // The owner fences edits by revision; read the current one first.
-    let snapshot: Value = match authed(http.get(format!("{base}/mutation-snapshot"))).send().await {
+    let snapshot_url = match &scope {
+        Some(scope) => format!("{base}/mutation-snapshot?{scope}"),
+        None => format!("{base}/mutation-snapshot"),
+    };
+    let snapshot: Value = match authed(http.get(snapshot_url)).send().await {
         Ok(resp) if resp.status().is_success() => resp.json().await.unwrap_or(Value::Null),
         _ => Value::Null,
     };
@@ -1454,10 +1746,16 @@ async fn rest_mutation(http: &reqwest::Client, mut saved: Saved, op: RestOp, tx:
             if let Some(g) = generation {
                 url.push_str(&format!("&expected_generation={g}"));
             }
+            if let Some(scope) = &scope {
+                url.push_str(&format!("&{scope}"));
+            }
             http.delete(url)
         }
         RestOp::Rename { title, .. } => {
             let mut body = json!({"title": title, "request_id": request_id});
+            if let Some(profile) = &profile {
+                body["profile"] = json!(profile);
+            }
             if let Some(r) = revision {
                 body["expected_revision"] = json!(r);
             }
@@ -1468,6 +1766,9 @@ async fn rest_mutation(http: &reqwest::Client, mut saved: Saved, op: RestOp, tx:
         }
         RestOp::Pin { pinned, .. } => {
             let mut body = json!({"pinned": pinned, "request_id": request_id});
+            if let Some(profile) = &profile {
+                body["profile"] = json!(profile);
+            }
             if let Some(r) = revision {
                 body["expected_revision"] = json!(r);
             }

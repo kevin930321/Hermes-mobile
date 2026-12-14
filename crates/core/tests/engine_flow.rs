@@ -37,10 +37,18 @@ fn snapshot(live: &str, stored: &str, rows: Value) -> Value {
 async fn gateway(listener: TcpListener, seen: UnboundedSender<Value>, drop_now: Arc<Notify>) {
     loop {
         let Ok((stream, _)) = listener.accept().await else { return };
-        let Ok(mut ws) = tokio_tungstenite::accept_async(stream).await else { continue };
+        // A plain HTTP request (the cross-profile REST list) fails the upgrade and is dropped,
+        // which sends the client to the socket's own list.
+        tokio::spawn(serve(stream, seen.clone(), drop_now.clone()));
+    }
+}
+
+async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop_now: Arc<Notify>) {
+    {
+        let Ok(mut ws) = tokio_tungstenite::accept_async(stream).await else { return };
         let ready = event("gateway.ready", None, None, json!({"skin": {}, "change_events": true, "replay_epoch": "e1", "session_authority": true}));
         if ws.send(ready).await.is_err() {
-            continue;
+            return;
         }
         loop {
             let message = tokio::select! {
@@ -62,9 +70,19 @@ async fn gateway(listener: TcpListener, seen: UnboundedSender<Value>, drop_now: 
                     "instance_id": "i1", "profile_id": "default", "authority_epoch": 1, "capabilities": [],
                     "session_create": {"sources": ["tui", "gui"], "parameters": ["request_id", "source", "client", "model", "provider"]}
                 })),
-                "session.list" => Ok(json!({"scope": "stored", "sessions": [
-                    {"session_id": "old-1", "id": "old-1", "title": "Earlier chat", "source": "gui", "started_at": 1.0, "message_count": 2, "running": false}
+                "profiles.list" => Ok(json!({"profiles": [
+                    {"name": "default", "path": "/h/.hermes", "is_default": true},
+                    {"name": "echo", "path": "/h/.hermes/profiles/echo", "display_name": "Echo"}
                 ]})),
+                "session.list" => Ok(if params["profile"] == "echo" {
+                    json!({"scope": "stored", "sessions": [
+                        {"session_id": "echo-1", "id": "echo-1", "title": "重啟 cli proxy", "source": "gui", "started_at": 3.0, "message_count": 2, "running": false}
+                    ]})
+                } else {
+                    json!({"scope": "stored", "sessions": [
+                        {"session_id": "old-1", "id": "old-1", "title": "Earlier chat", "source": "gui", "started_at": 1.0, "message_count": 2, "running": false}
+                    ]})
+                }),
                 "model.options" => Ok(
                     json!({"model": "test-model", "provider": "mock", "providers": [{"slug": "mock", "name": "Mock", "models": ["test-model"], "is_current": true}]}),
                 ),
@@ -192,11 +210,15 @@ async fn a_new_chat_is_created_on_first_send_and_streams() {
     let mut h = Harness::start().await;
     h.update("the conversation list", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1 && rows[0].title == "Earlier chat")).await;
     h.update("the model list", |u| matches!(u, Update::Models { model, .. } if model == "test-model")).await;
+    let models = h.request("model.options").await;
+    assert_eq!(models["params"]["explicit_only"], true);
+    assert_eq!(models["params"]["profile"], "default");
 
     h.engine.send(Command::Send("Say hello".into()));
     let create = h.request("session.create").await;
     assert_eq!(create["params"]["source"], "gui");
     assert_eq!(create["params"]["client"]["name"], "hermes-mobile");
+    assert_eq!(create["params"]["profile"], "default");
     assert!(create["params"]["request_id"].as_str().unwrap().len() >= 32);
     let submit = h.request("prompt.submit").await;
     assert_eq!(submit["params"]["session_id"], "live-new");
@@ -235,7 +257,7 @@ async fn resuming_shows_history_and_answers_an_approval() {
 
     h.engine.send(Command::Approve { choice: "once".into() });
     let answer = h.request("approval.respond").await;
-    assert_eq!(answer["params"], json!({"session_id": "live-old", "execution_generation": 6, "prompt_id": "p1", "choice": "once"}));
+    assert_eq!(answer["params"], json!({"session_id": "live-old", "execution_generation": 6, "prompt_id": "p1", "choice": "once", "profile": "default"}));
 
     // Starting a new chat lets go of the open one.
     h.engine.send(Command::NewSession);
@@ -255,4 +277,40 @@ async fn a_dropped_socket_is_redialled_and_the_open_chat_resumed() {
     h.update("coming back", |u| matches!(u, Update::Phase(Phase::Online))).await;
     // The open conversation is re-read from the gateway rather than trusted from memory.
     h.update("the re-read history", |u| matches!(u, Update::Items(items) if items.len() == 2)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn switching_agent_lists_its_chats_and_starts_chats_there() {
+    let mut h = Harness::start().await;
+    let agents = h.update("the agents", |u| matches!(u, Update::Agents { agents, .. } if agents.len() == 2)).await;
+    let Update::Agents { agents, selected } = agents else { unreachable!() };
+    assert_eq!(selected, "default");
+    assert_eq!(agents[1].label, "Echo");
+    h.update("the default agent's chats", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1 && rows[0].title == "Earlier chat")).await;
+
+    h.engine.send(Command::SelectAgent("echo".into()));
+    h.update("Echo picked", |u| matches!(u, Update::Agents { selected, .. } if selected == "echo")).await;
+    let models = loop {
+        let m = h.request("model.options").await;
+        if m["params"]["profile"] == "echo" {
+            break m;
+        }
+    };
+    assert_eq!(models["params"]["explicit_only"], true);
+
+    h.engine.send(Command::RefreshSessions);
+    let list = loop {
+        let l = h.request("session.list").await;
+        if l["params"]["profile"] == "echo" {
+            break l;
+        }
+    };
+    assert_eq!(list["params"]["scope"], "stored");
+    h.update("Echo's chats", |u| matches!(u, Update::Sessions(rows) if rows.len() == 1 && rows[0].title == "重啟 cli proxy")).await;
+
+    h.engine.send(Command::Send("hi Echo".into()));
+    let create = h.request("session.create").await;
+    assert_eq!(create["params"]["profile"], "echo");
+    let submit = h.request("prompt.submit").await;
+    assert_eq!(submit["params"]["profile"], "echo");
 }

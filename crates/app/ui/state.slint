@@ -55,6 +55,16 @@ export struct Row {
     table-least: float,
 }
 
+// One agent (a Hermes profile). `avatar` is set when `has-avatar` is.
+export struct AgentEntry {
+    name: string,
+    label: string,
+    chats: int,
+    selected: bool,
+    has-avatar: bool,
+    avatar: image,
+}
+
 export struct ModelEntry {
     header: bool,
     label: string,
@@ -126,6 +136,11 @@ export global App {
     // The last row is the live turn's folded work: it already says what is running.
     in property <bool> live-group: false;
     in property <[ModelEntry]> models;
+    in property <[AgentEntry]> agents;
+    // The picked agent: new chats go to it.
+    in property <string> agent-label: "Hermes";
+    in property <bool> agent-has-avatar: false;
+    in property <image> agent-avatar;
     in-out property <string> draft;
     in-out property <string> query;
     in-out property <bool> at-bottom: true;
@@ -174,4 +189,5 @@ export global App {
     callback set-zh(bool);
     callback open-link(string);
     callback toggle(string);
+    callback select-agent(string);
 }

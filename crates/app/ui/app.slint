@@ -5,8 +5,8 @@
 // scrim; page insets collapse to 16px; a dialog is the whole window.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow } from "widgets.slint";
+import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry } from "state.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar } from "widgets.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
 import "../assets/fonts/HMSans-SemiBold.ttf";
@@ -16,7 +16,7 @@ import "../assets/fonts/Oswald-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Bold.ttf";
 
-export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry }
+export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry }
 
 // The wordmark block: Oswald Light for the name, a mono caption under it.
 component Wordmark inherits VerticalLayout {
@@ -368,14 +368,19 @@ export component AppWindow inherits Window {
                                 text: Tr.opening;
                             }
 
-                            // A new chat: the stage is the lighter veil and carries the mark.
+                            // A new chat: the agent greets it, portrait, name and question, as on the desktop.
                             if !App.has-session && !App.loading: VerticalLayout {
                                 alignment: center;
-                                spacing: 18px;
+                                spacing: 14px;
                                 padding: 32px;
                                 HorizontalLayout {
                                     alignment: center;
-                                    Image {
+                                    if App.agent-has-avatar: AgentAvatar {
+                                        size: 112px;
+                                        has-avatar: true;
+                                        avatar: App.agent-avatar;
+                                    }
+                                    if !App.agent-has-avatar: Image {
                                         width: 168px;
                                         height: 91px;
                                         source: @image-url("../assets/brand/wing-engraved.png");
@@ -385,13 +390,21 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Text {
-                                    text: Tr.placeholder-new;
+                                    text: App.agent-label;
                                     font-family: Theme.display;
-                                    font-weight: 300;
-                                    font-size: 30px;
+                                    font-weight: 400;
+                                    font-size: 40px;
                                     letter-spacing: -1px;
                                     color: Theme.text;
                                     horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: Tr.work-on-before + App.agent-label + Tr.work-on-after;
+                                    font-family: Theme.mono;
+                                    font-size: 13px;
+                                    color: Theme.text-3;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
                                 }
                             }
 
@@ -563,7 +576,7 @@ export component AppWindow inherits Window {
                                             y: 0px;
                                             width: parent.width - 6px;
                                             visible: App.draft == "";
-                                            text: App.has-session ? Tr.placeholder : Tr.placeholder-new;
+                                            text: Tr.ask-before + App.agent-label + Tr.ask-after;
                                             color: Theme.text-3;
                                             font-size: 16px;
                                             overflow: elide;
@@ -1106,77 +1119,64 @@ export component AppWindow inherits Window {
                                         font-size: 10.5px;
                                     }
                                 }
-                                Rectangle {
-                                    height: 56px;
-                                    border-radius: 9px;
-                                    background: Theme.brand;
-                                    clip: true;
-                                    Rectangle {
-                                        background: @linear-gradient(115deg, #ffffff00 0%, #ffffff00 55%, #ffffff14 56%, #ffffff00 78%);
+                                for agent in App.agents: VerticalLayout {
+                                    padding-bottom: 4px;
+                                    AgentCard {
+                                        agent: agent;
+                                        tapped => {
+                                            App.select-agent(agent.name);
+                                        }
                                     }
-                                    HorizontalLayout {
-                                        padding-left: 10px;
-                                        padding-right: 12px;
-                                        spacing: 10px;
-                                        VerticalLayout {
-                                            alignment: center;
-                                            Rectangle {
-                                                width: 30px;
-                                                height: 30px;
-                                                border-radius: 15px;
-                                                background: #ffffff26;
-                                                Icon {
-                                                    source: @image-url("../assets/icons/bot.svg");
-                                                    size: 16px;
-                                                    tint: Theme.on-brand;
-                                                }
+                                    if agent.selected: VerticalLayout {
+                                        padding-top: 4px;
+                                        for chat in App.sessions: SessionRow {
+                                            entry: chat;
+                                            selected: chat.id == App.session-id;
+                                            tapped => {
+                                                App.open-session(chat.id);
+                                                App.drawer = false;
+                                            }
+                                            held => {
+                                                App.target-id = chat.id;
+                                                App.target-title = chat.title;
+                                                App.target-pinned = false;
+                                                App.overlay = 2;
                                             }
                                         }
-                                        VerticalLayout {
-                                            alignment: center;
-                                            horizontal-stretch: 1;
-                                            spacing: 2px;
-                                            Text {
-                                                text: App.user != "" ? App.user : "default";
-                                                color: Theme.on-brand;
-                                                font-size: 14px;
-                                                font-weight: 600;
-                                                overflow: elide;
-                                            }
-                                            Text {
-                                                text: "\{App.session-count} CHATS";
-                                                color: #f2f2f2b2;
-                                                font-family: Theme.mono;
-                                                font-size: 10.5px;
-                                                letter-spacing: 0.6px;
-                                            }
+                                        if App.sessions.length == 0 && App.pinned.length == 0: Text {
+                                            height: 48px;
+                                            text: App.query != "" ? Tr.no-results : Tr.no-chats;
+                                            color: Theme.text-4;
+                                            font-size: 13px;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
                                         }
                                     }
                                 }
-                                Rectangle {
-                                    height: 4px;
-                                }
-                                for chat in App.sessions: SessionRow {
-                                    entry: chat;
-                                    selected: chat.id == App.session-id;
-                                    tapped => {
-                                        App.open-session(chat.id);
-                                        App.drawer = false;
+                                // A gateway without an agents list: its one agent's chats.
+                                if App.agents.length == 0: VerticalLayout {
+                                    for chat in App.sessions: SessionRow {
+                                        entry: chat;
+                                        selected: chat.id == App.session-id;
+                                        tapped => {
+                                            App.open-session(chat.id);
+                                            App.drawer = false;
+                                        }
+                                        held => {
+                                            App.target-id = chat.id;
+                                            App.target-title = chat.title;
+                                            App.target-pinned = false;
+                                            App.overlay = 2;
+                                        }
                                     }
-                                    held => {
-                                        App.target-id = chat.id;
-                                        App.target-title = chat.title;
-                                        App.target-pinned = false;
-                                        App.overlay = 2;
+                                    if App.sessions.length == 0 && App.pinned.length == 0: Text {
+                                        height: 48px;
+                                        text: App.query != "" ? Tr.no-results : Tr.no-chats;
+                                        color: Theme.text-4;
+                                        font-size: 13px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
                                     }
-                                }
-                                if App.sessions.length == 0 && App.pinned.length == 0: Text {
-                                    height: 48px;
-                                    text: App.query != "" ? Tr.no-results : Tr.no-chats;
-                                    color: Theme.text-4;
-                                    font-size: 13px;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
                                 }
                             }
                         }

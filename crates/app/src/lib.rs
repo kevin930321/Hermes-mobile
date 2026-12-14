@@ -203,6 +203,10 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         }
     });
     app.on_toggle(|key| with_ui(|ui| ui.toggle(&key)));
+    app.on_select_agent({
+        let send = send.clone();
+        move |name| send(Command::SelectAgent(name.to_string()))
+    });
     app.on_open_link(|url| {
         // Only web links leave the app; anything else in a reply stays text.
         if url.starts_with("https://") || url.starts_with("http://") {
@@ -244,6 +248,8 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         for update in updates {
             ui.apply(update);
         }
+        // A portrait for the demo agent (the app's own icon art).
+        ui.apply(Update::Avatar { profile: "echo".into(), data: include_bytes!("../assets/brand/icon.png").to_vec() });
     });
     match scene {
         "drawer" => app.set_drawer(true),

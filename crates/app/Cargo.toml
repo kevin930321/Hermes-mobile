@@ -19,12 +19,12 @@ path = "src/main.rs"
 hermes-core = { path = "../core" }
 # The Android backend feature is safe to enable everywhere; it only compiles for Android.
 slint = { version = "1.18", features = ["backend-android-activity-06"] }
+# Agent avatars arrive as image files; screenshots are saved as PNG.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
-image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
 serde_json = "1"

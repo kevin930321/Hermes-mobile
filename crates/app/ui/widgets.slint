@@ -2,7 +2,7 @@
 // 6 chat surface · 8 floating · 9 panel), states derived from ink steps, one brand gesture.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, TableLine } from "state.slint";
+import { App, Row, SessionEntry, TableLine, AgentEntry } from "state.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.text;
@@ -114,6 +114,82 @@ export component Field inherits Rectangle {
         }
         edited => {
             root.edited();
+        }
+    }
+}
+
+// An agent's round portrait: its avatar, else the bot glyph.
+export component AgentAvatar inherits Rectangle {
+    in property <bool> has-avatar;
+    in property <image> avatar;
+    in property <length> size: 32px;
+    in property <color> fill: Theme.ink-7;
+    in property <color> glyph: Theme.text-2;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: root.has-avatar ? transparent : root.fill;
+    clip: true;
+    if root.has-avatar: Image {
+        width: root.size;
+        height: root.size;
+        source: root.avatar;
+        image-fit: cover;
+    }
+    if !root.has-avatar: Icon {
+        source: @image-url("../assets/icons/bot.svg");
+        size: root.size / 2;
+        tint: root.glyph;
+    }
+}
+
+// An agent in the sidebar: the picked one wears the brand fill, as on the desktop.
+export component AgentCard inherits Rectangle {
+    in property <AgentEntry> agent;
+    callback tapped();
+    height: 56px;
+    border-radius: 9px;
+    background: root.agent.selected ? Theme.brand : touch.pressed ? Theme.ink-7 : Theme.ink-4;
+    clip: true;
+    if root.agent.selected: Rectangle {
+        background: @linear-gradient(115deg, #ffffff00 0%, #ffffff00 55%, #ffffff14 56%, #ffffff00 78%);
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            AgentAvatar {
+                has-avatar: root.agent.has-avatar;
+                avatar: root.agent.avatar;
+                fill: root.agent.selected ? #ffffff26 : Theme.ink-7;
+                glyph: root.agent.selected ? Theme.on-brand : Theme.text-2;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.agent.label;
+                color: root.agent.selected ? Theme.on-brand : Theme.text;
+                font-size: 14px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: "\{root.agent.chats}" + Tr.chats-caps;
+                color: root.agent.selected ? #f2f2f2b2 : Theme.text-4;
+                font-family: Theme.mono;
+                font-size: 10.5px;
+                letter-spacing: 0.6px;
+            }
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.tapped();
         }
     }
 }

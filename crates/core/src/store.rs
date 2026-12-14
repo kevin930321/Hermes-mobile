@@ -54,11 +54,21 @@ pub struct Settings {
     /// The gateway address last typed, to prefill the sign-in form.
     pub last_url: String,
     pub last_user: String,
+    /// The agent (profile) last picked, so the app reopens on it.
+    pub agent: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "dark".into(), chat_scale: 1.1, language: String::new(), artwork: 0, last_url: String::new(), last_user: String::new() }
+        Settings {
+            theme: "dark".into(),
+            chat_scale: 1.1,
+            language: String::new(),
+            artwork: 0,
+            last_url: String::new(),
+            last_user: String::new(),
+            agent: String::new(),
+        }
     }
 }
 

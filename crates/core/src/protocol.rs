@@ -100,6 +100,8 @@ pub struct SessionRow {
     pub running: bool,
     pub pinned: bool,
     pub source: String,
+    /// The agent (Hermes profile) the conversation belongs to; empty when the server did not say.
+    pub profile: String,
 }
 
 pub fn parse_session_rows(result: &Value) -> Vec<SessionRow> {
@@ -120,7 +122,12 @@ pub fn parse_session_rows(result: &Value) -> Vec<SessionRow> {
                 title = text(row, "root_title");
             }
             let preview = text(row, "preview");
-            let last_active = row.get("last_active_at").and_then(Value::as_f64).or_else(|| row.get("started_at").and_then(Value::as_f64)).unwrap_or(0.0);
+            let last_active = row
+                .get("last_active_at")
+                .and_then(Value::as_f64)
+                .or_else(|| row.get("last_active").and_then(Value::as_f64))
+                .or_else(|| row.get("started_at").and_then(Value::as_f64))
+                .unwrap_or(0.0);
             Some(SessionRow {
                 id,
                 title: title.trim().to_string(),
@@ -130,9 +137,67 @@ pub fn parse_session_rows(result: &Value) -> Vec<SessionRow> {
                 running: row.get("running").and_then(Value::as_bool).unwrap_or(false),
                 pinned: row.get("pinned").and_then(Value::as_bool).unwrap_or(false),
                 source: text(row, "source"),
+                profile: text(row, "profile"),
             })
         })
         .collect()
+}
+
+/// One agent: a Hermes profile with its own conversations, memory and model.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Agent {
+    /// The profile's canonical name, which requests carry as `profile`.
+    pub name: String,
+    /// What people see: the profile's display name, else its name (`default` reads "Hermes").
+    pub label: String,
+    pub is_default: bool,
+    pub has_avatar: bool,
+    pub chats: i64,
+}
+
+pub fn agent_label(name: &str, display_name: &str) -> String {
+    let display = display_name.trim();
+    if !display.is_empty() {
+        display.to_string()
+    } else if name == "default" || name.is_empty() {
+        "Hermes".to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+/// The agents of a `profiles.list` result.
+pub fn parse_profiles(v: &Value) -> Vec<Agent> {
+    v.get("profiles")
+        .and_then(Value::as_array)
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|p| {
+                    let name = text(p, "name");
+                    if name.is_empty() {
+                        return None;
+                    }
+                    Some(Agent {
+                        label: agent_label(&name, &text(p, "display_name")),
+                        is_default: p.get("is_default").and_then(Value::as_bool).unwrap_or(name == "default"),
+                        has_avatar: p.get("has_avatar").and_then(Value::as_bool).unwrap_or(false),
+                        chats: 0,
+                        name,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The image bytes of a `data:` URL (`profiles.get_asset`).
+pub fn data_url_bytes(url: &str) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    let (head, data) = url.strip_prefix("data:")?.split_once(',')?;
+    if !head.ends_with(";base64") {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD.decode(data.trim()).ok()
 }
 
 /// A question the agent is waiting on: run this command? which option?
@@ -397,6 +462,23 @@ mod tests {
         assert_eq!(rows[0].last_active, 99.5);
         assert_eq!(rows[1].title, "Parent");
         assert_eq!(rows[1].last_active, 5.0);
+    }
+
+    #[test]
+    fn agents_and_cross_profile_rows() {
+        let agents = parse_profiles(&json!({"profiles": [
+            {"name": "default", "path": "/h/.hermes", "is_default": true},
+            {"name": "echo", "path": "/h/.hermes/profiles/echo", "display_name": " Echo ", "has_avatar": true}
+        ]}));
+        assert_eq!(agents.len(), 2);
+        assert_eq!((agents[0].label.as_str(), agents[0].is_default), ("Hermes", true));
+        assert_eq!((agents[1].label.as_str(), agents[1].has_avatar), ("Echo", true));
+        // `/api/profiles/sessions` rows: `last_active`, tagged with their profile.
+        let rows =
+            parse_session_rows(&json!({"sessions": [{"id": "s1", "title": "重啟 cli proxy", "last_active": 50.0, "started_at": 1.0, "profile": "echo"}]}));
+        assert_eq!((rows[0].profile.as_str(), rows[0].last_active), ("echo", 50.0));
+        assert_eq!(data_url_bytes("data:image/png;base64,aGk="), Some(b"hi".to_vec()));
+        assert_eq!(data_url_bytes("https://x/y.png"), None);
     }
 
     #[test]

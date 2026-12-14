@@ -1,14 +1,22 @@
 //! Engine updates → interface state. Everything here runs on the UI thread.
 
 use crate::transcript::{self, Cache, Context};
-use crate::{platform, App, AppWindow, ChoiceEntry, ModelEntry, ProviderEntry, Row, SessionEntry, Theme, Tr};
-use hermes_core::protocol::model_label;
+use crate::{platform, AgentEntry, App, AppWindow, ChoiceEntry, ModelEntry, ProviderEntry, Row, SessionEntry, Theme, Tr};
+use hermes_core::protocol::{model_label, Agent};
 use hermes_core::util::{age_label, host_label, now_secs};
 use hermes_core::{Command, Engine, Item, ItemKind, Phase, Prompt, SessionRow, Update};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
+
+/// An avatar as the interface draws it, at most 256px on a side.
+pub fn decode_image(bytes: &[u8]) -> Option<slint::Image> {
+    let decoded = image::load_from_memory(bytes).ok()?.thumbnail(256, 256).to_rgba8();
+    let (w, h) = decoded.dimensions();
+    let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(decoded.as_raw(), w, h);
+    Some(slint::Image::from_rgba8(buffer))
+}
 
 /// How many launch artworks ship (`ui/app.slint` maps the index to an image).
 pub const ARTWORKS: u32 = 5;
@@ -48,6 +56,10 @@ pub struct Ui {
     expanded: HashSet<String>,
     running: bool,
     status: String,
+    agents: Vec<Agent>,
+    agent: String,
+    avatars: HashMap<String, slint::Image>,
+    agent_rows: Rc<VecModel<AgentEntry>>,
     pinned: Rc<VecModel<SessionEntry>>,
     sessions: Rc<VecModel<SessionEntry>>,
     models: Rc<VecModel<ModelEntry>>,
@@ -76,6 +88,10 @@ impl Ui {
             expanded: HashSet::new(),
             running: false,
             status: String::new(),
+            agents: Vec::new(),
+            agent: String::new(),
+            avatars: HashMap::new(),
+            agent_rows: Rc::new(VecModel::default()),
             pinned: Rc::new(VecModel::default()),
             sessions: Rc::new(VecModel::default()),
             models: Rc::new(VecModel::default()),
@@ -94,6 +110,7 @@ impl Ui {
         app.set_pinned(ModelRc::from(ui.pinned.clone()));
         app.set_sessions(ModelRc::from(ui.sessions.clone()));
         app.set_models(ModelRc::from(ui.models.clone()));
+        app.set_agents(ModelRc::from(ui.agent_rows.clone()));
         app.set_providers(ModelRc::from(ui.providers.clone()));
         app.set_prompt_choices(ModelRc::from(ui.choices.clone()));
         app.set_app_version(env!("CARGO_PKG_VERSION").into());
@@ -167,6 +184,32 @@ impl Ui {
         if let Some(window) = self.window.upgrade() {
             window.global::<App>().set_live_group(out.live_group);
         }
+    }
+
+    fn show_agents(&mut self) {
+        let Some(window) = self.window.upgrade() else { return };
+        let app = window.global::<App>();
+        let entries: Vec<AgentEntry> = self
+            .agents
+            .iter()
+            .map(|a| {
+                let avatar = self.avatars.get(&a.name);
+                AgentEntry {
+                    name: a.name.as_str().into(),
+                    label: a.label.as_str().into(),
+                    chats: a.chats as i32,
+                    selected: a.name == self.agent,
+                    has_avatar: avatar.is_some(),
+                    avatar: avatar.cloned().unwrap_or_default(),
+                }
+            })
+            .collect();
+        self.agent_rows.set_vec(entries);
+        let picked = self.agents.iter().find(|a| a.name == self.agent);
+        app.set_agent_label(picked.map(|a| a.label.as_str()).unwrap_or("Hermes").into());
+        let avatar = picked.and_then(|a| self.avatars.get(&a.name));
+        app.set_agent_has_avatar(avatar.is_some());
+        app.set_agent_avatar(avatar.cloned().unwrap_or_default());
     }
 
     /// Open the first folded work group (screenshots of the opened state).
@@ -411,6 +454,17 @@ impl Ui {
                 self.prompt = prompt;
                 self.show_prompt(&app);
                 self.follow(false);
+            }
+            Update::Agents { agents, selected } => {
+                self.agents = agents;
+                self.agent = selected;
+                self.show_agents();
+            }
+            Update::Avatar { profile, data } => {
+                if let Some(image) = decode_image(&data) {
+                    self.avatars.insert(profile, image);
+                    self.show_agents();
+                }
             }
             Update::Models { providers, model, provider } => {
                 let mut entries = Vec::new();

@@ -17,6 +17,7 @@ fn row(id: &str, title: &str, age_days: f64, pinned: bool, running: bool) -> Ses
         running,
         pinned,
         source: "gui".into(),
+        profile: "echo".into(),
     }
 }
 
@@ -31,6 +32,17 @@ pub fn sessions() -> Vec<SessionRow> {
         row("s-5", "Summarise the design review notes", 5.0, false, false),
         row("s-6", "Draft the release notes for 1.0.3", 9.0, false, false),
     ]
+}
+
+pub fn agents() -> Update {
+    use crate::protocol::Agent;
+    Update::Agents {
+        agents: vec![
+            Agent { name: "default".into(), label: "Hermes".into(), is_default: true, has_avatar: false, chats: 3 },
+            Agent { name: "echo".into(), label: "Echo".into(), is_default: false, has_avatar: false, chats: 8 },
+        ],
+        selected: "echo".into(),
+    }
 }
 
 pub fn models() -> Update {
@@ -87,6 +99,7 @@ pub fn conversation(running: bool) -> Vec<Update> {
     vec![
         Update::Phase(Phase::Online),
         Update::Connection { url: "http://hermes.local:9120".into(), user: "admin".into(), version: "1.0.3".into() },
+        agents(),
         Update::Sessions(sessions()),
         models(),
         Update::Session(SessionView {
@@ -109,6 +122,7 @@ pub fn new_chat() -> Vec<Update> {
     vec![
         Update::Phase(Phase::Online),
         Update::Connection { url: "http://hermes.local:9120".into(), user: "admin".into(), version: "1.0.3".into() },
+        agents(),
         Update::Sessions(sessions()),
         models(),
         Update::Session(SessionView { model: "claude-sonnet-4.5".into(), workspace: "m1".into(), ..Default::default() }),
