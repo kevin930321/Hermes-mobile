@@ -364,6 +364,10 @@ impl Ui {
             return;
         }
         let app = window.global::<App>();
+        // An edit replaces the words; photos cannot be added to an earlier message.
+        self.picked.clear();
+        self.show_attachments();
+        self.completions_clear();
         self.editing = Some(k);
         app.set_editing(true);
         app.set_draft(editable_text(&self.items[k].text).into());
@@ -451,6 +455,19 @@ impl Ui {
         if !self.asked_notifications {
             self.asked_notifications = true;
             platform::ask_for_notifications();
+        }
+    }
+
+    /// Start the composer over (demo scenes switch between canned screens).
+    pub fn reset_compose(&mut self) {
+        self.picked.clear();
+        self.show_attachments();
+        self.completions_clear();
+        self.editing = None;
+        if let Some(window) = self.window.upgrade() {
+            let app = window.global::<App>();
+            app.set_editing(false);
+            app.set_draft(SharedString::new());
         }
     }
 

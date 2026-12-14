@@ -784,7 +784,7 @@ export component AppWindow inherits Window {
                                     HorizontalLayout {
                                         height: 40px;
                                         spacing: 4px;
-                                        Rectangle {
+                                        if !App.editing: Rectangle {
                                             width: 40px;
                                             border-radius: 3px;
                                             background: plus-touch.pressed ? Theme.ink-7 : transparent;

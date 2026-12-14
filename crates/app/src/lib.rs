@@ -260,6 +260,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         _ => demo::conversation(false),
     };
     with_ui(|ui| {
+        ui.reset_compose();
         ui.apply(Update::Settings(Settings::default()));
         for update in updates {
             ui.apply(update);
