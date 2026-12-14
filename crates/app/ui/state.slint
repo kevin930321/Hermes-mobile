@@ -336,6 +336,8 @@ export global App {
     callback refresh();
     callback load-models();
     callback pick-model(string, string);
+    callback filter-models(string);
+    in-out property <string> model-filter;
     callback approve(string);
     callback clarify(string);
     callback rename-chat(string, string);

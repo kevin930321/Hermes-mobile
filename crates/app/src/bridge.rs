@@ -116,6 +116,9 @@ pub struct Ui {
     /// The transcript index of the message being edited.
     editing: Option<usize>,
     model_providers: Vec<ProviderModels>,
+    /// The model and provider the gateway named current, and what the picker is filtered by.
+    model_current: (String, String),
+    model_filter: String,
     model: String,
     reasoning: String,
     asked_notifications: bool,
@@ -181,6 +184,8 @@ impl Ui {
             complete_timer: slint::Timer::default(),
             editing: None,
             model_providers: Vec::new(),
+            model_current: (String::new(), String::new()),
+            model_filter: String::new(),
             model: String::new(),
             reasoning: String::new(),
             asked_notifications: false,
@@ -353,6 +358,44 @@ impl Ui {
             self.expanded.insert(key.to_string());
         }
         self.render();
+    }
+
+    /// The picker's list: each provider as the webapp heads it (`ANTHROPIC anthropic · 3`), then
+    /// its models; a filter keeps the models whose name or provider holds it.
+    fn show_models(&mut self) {
+        let (model, provider) = &self.model_current;
+        let needle = self.model_filter.trim().to_lowercase();
+        let mut entries = Vec::new();
+        for p in &self.model_providers {
+            let provider_hit = needle.is_empty() || p.name.to_lowercase().contains(&needle) || p.slug.to_lowercase().contains(&needle);
+            let shown: Vec<&String> = p.models.iter().filter(|m| provider_hit || m.to_lowercase().contains(&needle)).collect();
+            if shown.is_empty() {
+                continue;
+            }
+            entries.push(ModelEntry {
+                header: true,
+                label: format!("{} {} · {}", p.name.to_uppercase(), p.slug, shown.len()).into(),
+                provider: p.slug.as_str().into(),
+                model: SharedString::new(),
+                current: false,
+            });
+            for m in shown {
+                let current = m == model && (p.slug == *provider || p.current || provider.is_empty());
+                entries.push(ModelEntry {
+                    header: false,
+                    label: model_label(m).into(),
+                    provider: p.slug.as_str().into(),
+                    model: m.as_str().into(),
+                    current,
+                });
+            }
+        }
+        self.models.set_vec(entries);
+    }
+
+    pub fn filter_models(&mut self, text: &str) {
+        self.model_filter = text.to_string();
+        self.show_models();
     }
 
     fn show_sessions(&mut self, app: &App) {
@@ -647,28 +690,9 @@ impl Ui {
                 }
             }
             Update::Models { providers, model, provider } => {
-                let mut entries = Vec::new();
-                for p in &providers {
-                    entries.push(ModelEntry {
-                        header: true,
-                        label: p.name.to_uppercase().into(),
-                        provider: p.slug.as_str().into(),
-                        model: SharedString::new(),
-                        current: false,
-                    });
-                    for m in &p.models {
-                        let current = *m == model && (p.slug == provider || p.current || provider.is_empty());
-                        entries.push(ModelEntry {
-                            header: false,
-                            label: model_label(m).into(),
-                            provider: p.slug.as_str().into(),
-                            model: m.as_str().into(),
-                            current,
-                        });
-                    }
-                }
-                self.models.set_vec(entries);
                 self.model_providers = providers;
+                self.model_current = (model.clone(), provider);
+                self.show_models();
                 if !model.is_empty() && self.model.is_empty() {
                     self.model = model;
                 }

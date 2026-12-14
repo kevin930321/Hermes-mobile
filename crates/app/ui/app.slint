@@ -1016,6 +1016,8 @@ export component AppWindow inherits Window {
                                             pill-touch := TouchArea {
                                                 clicked => {
                                                     keys.focus();
+                                                    App.model-filter = "";
+                                                    App.filter-models("");
                                                     App.load-models();
                                                     App.overlay = 1;
                                                 }
@@ -1823,9 +1825,45 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                // Filter: the webapp's command input, a search glyph and an underline.
                 Rectangle {
-                    height: 1px;
-                    background: Theme.ink-10;
+                    height: 44px;
+                    Icon {
+                        x: 14px;
+                        source: @image-url("../assets/icons/search.svg");
+                        size: 16px;
+                        tint: Theme.text-3;
+                    }
+                    Text {
+                        x: 38px;
+                        width: parent.width - 50px;
+                        visible: App.model-filter == "";
+                        text: Tr.filter-models;
+                        color: Theme.text-3;
+                        font-size: 16px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    model-filter-input := TextInput {
+                        x: 38px;
+                        width: parent.width - 50px;
+                        height: parent.height;
+                        text <=> App.model-filter;
+                        single-line: true;
+                        vertical-alignment: center;
+                        font-size: 16px;
+                        color: Theme.text;
+                        selection-background-color: Theme.brand;
+                        selection-foreground-color: Theme.on-brand;
+                        edited => {
+                            App.filter-models(self.text);
+                        }
+                    }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: model-filter-input.has-focus ? Theme.brand-ink : Theme.ink-10;
+                    }
                 }
                 Flickable {
                     vertical-stretch: 1;
@@ -1947,6 +1985,8 @@ export component AppWindow inherits Window {
                 icon: @image-url("../assets/icons/cpu.svg");
                 label: Tr.change-model;
                 tapped => {
+                    App.model-filter = "";
+                    App.filter-models("");
                     App.load-models();
                     App.overlay = 1;
                 }

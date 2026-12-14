@@ -191,6 +191,7 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
         let send = send.clone();
         move || send(Command::LoadModels)
     });
+    app.on_filter_models(|text| with_ui(|ui| ui.filter_models(&text)));
     app.on_pick_model({
         let send = send.clone();
         move |provider, model| send(Command::SetModel { provider: provider.to_string(), model: model.to_string() })
