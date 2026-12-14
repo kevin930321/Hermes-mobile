@@ -45,7 +45,10 @@ adb logcat -d > "$OUT/logcat-full.txt" || true
 grep -E "RustStdoutStderr|slint|hermes|AndroidRuntime|DEBUG|libc|FATAL|$PKG" "$OUT/logcat-full.txt" > "$OUT/logcat-app.txt" || true
 tail -60 "$OUT/logcat-app.txt" || true
 
-if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at" "$OUT/logcat-app.txt"; then
+# Only this app's crashes count: the emulator's own apps (the search widget, say) sometimes die.
+if grep -q "panicked at" "$OUT/logcat-app.txt" \
+  || grep -E "Fatal signal" "$OUT/logcat-app.txt" | grep -q "hermesmobile" \
+  || grep -A2 "FATAL EXCEPTION" "$OUT/logcat-app.txt" | grep -q "Process: $PKG"; then
   echo "::error::The app crashed or panicked; see emulator-out/logcat-app.txt"
   status=1
 fi
