@@ -1,0 +1,19 @@
+Show chats |  |  | portal-compact-nav-toggle
+ | U1-ref10byy0 Outline the key milestones  |  | compact-tab-picker
+Show right sidebar |  |  | portal-side-panel-toggle
+View |  |  | tooltip-trigger
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 2s |  | disclosure-row-toggle
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+U1-ref10byy0 Outline the key milestones for the Q4 launch |  |  | tooltip-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Add files or links |  |  | tooltip-trigger
+Model · mock: mock-model | Mock Model | model-pill | tooltip-trigger
+Dictate |  |  | tooltip-trigger
+More options |  |  | tooltip-trigger
+Talk to Hermes |  |  | tooltip-trigger

@@ -1,0 +1,2951 @@
+[
+ {
+  "tag": "div",
+  "slot": "sidebar-wrapper",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/sidebar-wrapper flex w-full has-data-[variant=inset]:bg-sidebar h-full min-h-0 flex-col bg-background",
+  "text": "",
+  "box": [
+   0,
+   0,
+   412,
+   915
+  ],
+  "font": "400 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(7, 7, 26)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex h-full min-h-0 w-screen flex-col bg-(--ui-bg-chrome) text-(--ui-text-primary)",
+  "text": "",
+  "box": [
+   0,
+   0,
+   412,
+   915
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.05 0.05 0.104094)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.05 0.05 0.104094), color(srgb 0.05 0.05 0.104094))"
+ },
+ {
+  "tag": "div",
+  "slot": "layout-cover",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-h-0 min-w-0 flex-1",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "layout-tree",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative flex min-h-0 min-w-0 flex-1",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-(--ui-editor-surface-background)",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.0564334 0.0564334 0.137839 / 0.886))"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-bounds",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative min-h-0 max-w-full flex-1 overflow-hidden bg-(--ui-chat-surface-background) contain-[layout_paint]",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "thread",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative grid h-full min-h-0 max-w-full grid-rows-[minmax(0,1fr)] overflow-hidden bg-transparent contain-[layout_paint]",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_thread-viewport",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-full overflow-x-hidden overflow-y-auto overscroll-contain",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_thread-content",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative mx-auto flex min-h-full w-full max-w-(--composer-width) min-w-0 flex-col px-6 pt-[calc(var(--titlebar-height)-0.5rem)]",
+  "text": "",
+  "box": [
+   16,
+   -25,
+   380,
+   975.4
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 12px"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_message-group",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-w-0 flex-col gap-(--conversation-turn-gap) pb-(--conversation-turn-gap) [contain-intrinsic-size:auto_37.5rem]",
+  "text": "",
+  "box": [
+   28,
+   -25,
+   356,
+   855.4
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_turn-pair",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "composer-human-ai-pair-container relative flex min-w-0 flex-col gap-(--conversation-turn-gap)",
+  "text": "",
+  "box": [
+   28,
+   -25,
+   356,
+   855.4
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_user-message-root",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "sticky group/user-message z-40 -mx-4 flex w-[calc(100%+2rem)] min-w-0 max-w-none flex-col items-stretch gap-0 self-end overflow-visible px-4 pb-(--conversation-",
+  "text": "",
+  "box": [
+   12,
+   7,
+   388,
+   104.8
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "12px 16px"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_user-bubble-actions",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative w-full max-w-full",
+  "text": "",
+  "box": [
+   28,
+   19,
+   356,
+   80.8
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "popover-anchor",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative w-full",
+  "text": "",
+  "box": [
+   28,
+   19,
+   356,
+   80.8
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "composer-human-message standalone-glass relative flex w-full min-w-0 max-w-full flex-col gap-1.5 overflow-y-auto rounded-xl border bg-(--dt-user-bubble) px-3 py",
+  "text": "",
+  "box": [
+   28,
+   19,
+   356,
+   36.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "border": "1px solid color(srgb 0 0 0 / 0)",
+  "radius": "6px",
+  "pad": "5px 9px"
+ },
+ {
+  "tag": "span",
+  "slot": "aui_user-message-text",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block wrap-anywhere",
+  "text": "",
+  "box": [
+   38,
+   25,
+   336,
+   44.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "aui_user-inline-text",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "wrap-anywhere block whitespace-pre-line",
+  "text": "",
+  "box": [
+   38,
+   25,
+   336,
+   44.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "aui_directive-text",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "whitespace-pre-line",
+  "text": "U1-ref10byy0 Outline the key milestones for the Q4 launch",
+  "box": [
+   38,
+   26,
+   335,
+   41.4
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "aui_user-touch-pin",
+  "testid": null,
+  "role": null,
+  "label": "Pin prompts",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   208,
+   55.8,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-pinned",
+  "text": "",
+  "box": [
+   222,
+   69.8,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "aui_user-touch-expand",
+  "testid": null,
+  "role": null,
+  "label": "Expand message",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   252,
+   55.8,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-down",
+  "text": "",
+  "box": [
+   266,
+   69.8,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "aui_user-touch-edit",
+  "testid": null,
+  "role": null,
+  "label": "Edit message",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   296,
+   55.8,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-edit",
+  "text": "",
+  "box": [
+   310,
+   69.8,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_user-bubble-tail",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "pointer-events-none absolute right-2 bottom-2 z-10 flex items-center gap-1 rounded-md bg-(--dt-user-bubble) pl-1 transition-opacity opacity-100",
+  "text": "",
+  "box": [
+   340,
+   55.8,
+   44,
+   44
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "6px"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Restore checkpoint",
+  "cls": "pointer-events-auto size-11 grid place-items-center rounded-md bg-transparent text-(--ui-text-secondary) transition-colors hover:bg-(--ui-control-active-backgro",
+  "text": "",
+  "box": [
+   340,
+   55.8,
+   44,
+   44
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "6px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-discard",
+  "text": "",
+  "box": [
+   355,
+   70.8,
+   14,
+   14
+  ],
+  "font": "400 14px/14px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_response-group",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-w-0 flex-col gap-(--scaffold-block-gap)",
+  "text": "",
+  "box": [
+   28,
+   97.8,
+   356,
+   732.6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_turn-work-summary",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "min-w-0",
+  "text": "",
+  "box": [
+   28,
+   97.8,
+   356,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "0.13px",
+  "color": "rgb(242, 242, 242)",
+  "opacity": "0.67"
+ },
+ {
+  "tag": "div",
+  "slot": "disclosure-row",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/disclosure-row relative flex w-full max-w-full min-w-0 text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   97.8,
+   356,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "0.13px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "disclosure-row-toggle",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-w-0 max-w-fit items-start gap-1.5 text-left transition-colors hover:text-foreground focus-visible:text-foreground",
+  "text": "",
+  "box": [
+   28,
+   97.8,
+   99.7,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "0.13px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "text-[length:var(--conversation-tool-font-size)] leading-(--conversation-line-height) text-(--conversation-scaffold-text)",
+  "text": "Worked for 2s",
+  "box": [
+   28,
+   97.8,
+   81.7,
+   16
+  ],
+  "font": "500 12px/16px \"Mona Sans\"",
+  "ls": "0.13px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-right shrink-0 transition-transform duration-150 rotate-90",
+  "text": "",
+  "box": [
+   115.7,
+   99.8,
+   12,
+   12
+  ],
+  "font": "400 12px/12px codicon",
+  "ls": "0.13px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_assistant-message-root",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden",
+  "text": "",
+  "box": [
+   28,
+   145.8,
+   356,
+   684.6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_assistant-message-content",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "wrap-anywhere min-w-0 max-w-full overflow-hidden text-pretty text-[length:var(--conversation-text-font-size)] leading-(--dt-line-height) text-foreground",
+  "text": "",
+  "box": [
+   28,
+   145.8,
+   356,
+   640.6
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_thinking-disclosure",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "text-[length:var(--conversation-tool-font-size)] text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   145.8,
+   356,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "opacity": "0.67"
+ },
+ {
+  "tag": "div",
+  "slot": "disclosure-row",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/disclosure-row relative flex w-full max-w-full min-w-0 text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   145.8,
+   356,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "disclosure-row-toggle",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-w-0 max-w-fit items-start gap-1.5 text-left transition-colors hover:text-foreground focus-visible:text-foreground",
+  "text": "",
+  "box": [
+   28,
+   145.8,
+   350,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "text-[length:var(--conversation-tool-font-size)] leading-(--conversation-line-height) text-(--conversation-scaffold-text) shrink-0",
+  "text": "Thought",
+  "box": [
+   28,
+   145.8,
+   46,
+   16.8
+  ],
+  "font": "500 12px/16.8px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": "aui_thinking-snippet",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "text-[length:var(--conversation-tool-font-size)] leading-(--conversation-line-height) text-(--conversation-scaffold-text) min-w-0 truncate",
+  "text": "The checklist lives under docs/launch; read it before answering.",
+  "box": [
+   80,
+   145.8,
+   280,
+   16.8
+  ],
+  "font": "500 12px/16.8px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-right shrink-0 transition-transform duration-150",
+  "text": "",
+  "box": [
+   366,
+   148.2,
+   12,
+   12
+  ],
+  "font": "400 12px/12px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "p",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "wrap-anywhere leading-(--dt-line-height)",
+  "text": "Let me look at the launch checklist first.",
+  "box": [
+   28,
+   209.8,
+   356,
+   22.4
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "tool-block",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "grid grid-cols-1 min-w-0 max-w-full gap-(--tool-row-gap) overflow-hidden",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   356,
+   44
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "tool-drawer-body",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   356,
+   44
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "tool-drawer-inner",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   356,
+   44
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "tool-block",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/tool-block min-w-0 max-w-full overflow-hidden text-[length:var(--conversation-tool-font-size)] text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   356,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "opacity": "0.67"
+ },
+ {
+  "tag": "div",
+  "slot": "disclosure-row",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/disclosure-row relative flex w-full max-w-full min-w-0 text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   356,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "disclosure-row-toggle",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-w-0 max-w-fit items-start gap-1.5 text-left transition-colors hover:text-foreground focus-visible:text-foreground",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   168.6,
+   44
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": "tool-glyph",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "grid size-3.5 shrink-0 place-items-center self-center",
+  "text": "",
+  "box": [
+   28,
+   252.2,
+   16,
+   16
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-terminal text-(--ui-text-tertiary)",
+  "text": "",
+  "box": [
+   29,
+   253.2,
+   14,
+   14
+  ],
+  "font": "400 14px/14px codicon",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": "tool-title",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "min-w-0 truncate",
+  "text": "",
+  "box": [
+   50,
+   252.2,
+   128.6,
+   16
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block min-w-0 max-w-full overflow-hidden whitespace-nowrap text-[length:var(--conversation-tool-font-size)] leading-(--conversation-line-height) text-(--convers",
+  "text": "Ran ls -la docs/launch",
+  "box": [
+   50,
+   252.2,
+   128.6,
+   16
+  ],
+  "font": "500 12px/16px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-right shrink-0 transition-transform duration-150",
+  "text": "",
+  "box": [
+   184.6,
+   254.2,
+   12,
+   12
+  ],
+  "font": "400 12px/12px codicon",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-close",
+  "text": "",
+  "box": [
+   350,
+   254.2,
+   12,
+   12
+  ],
+  "font": "400 12px/12px codicon",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "p",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "wrap-anywhere leading-(--dt-line-height)",
+  "text": "Here is where the launch stands.",
+  "box": [
+   28,
+   316.2,
+   356,
+   22.4
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "h2",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "my-1 font-semibold text-[1.15em] tracking-tight",
+  "text": "Milestones",
+  "box": [
+   28,
+   358.6,
+   356,
+   20.9
+  ],
+  "font": "600 16.1px/20.93px \"Mona Sans\"",
+  "ls": "-0.4025px",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "li",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "leading-(--dt-line-height)",
+  "text": "– the global rail ships with split panes.",
+  "box": [
+   46,
+   387.5,
+   338,
+   44.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 0px 0px 2px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-semibold",
+  "text": "Unified navigation",
+  "box": [
+   48,
+   388.5,
+   125,
+   19
+  ],
+  "font": "600 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "li",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "leading-(--dt-line-height)",
+  "text": "– projects sync with .",
+  "box": [
+   46,
+   434.3,
+   338,
+   44.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 0px 0px 2px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-semibold",
+  "text": "Per-agent workspaces",
+  "box": [
+   48,
+   435.3,
+   151,
+   19
+  ],
+  "font": "600 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "code",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "projects.db",
+  "box": [
+   48,
+   458.7,
+   96,
+   19
+  ],
+  "font": "500 12.6px/20.16px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgba(255, 255, 255, 0.88)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "pad": "1px 4px"
+ },
+ {
+  "tag": "li",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "leading-(--dt-line-height)",
+  "text": "– one toggle under .",
+  "box": [
+   46,
+   481.1,
+   338,
+   44.8
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 0px 0px 2px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-semibold",
+  "text": "Classic recovery",
+  "box": [
+   48,
+   482.1,
+   111,
+   19
+  ],
+  "font": "600 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-semibold",
+  "text": "Settings → Appearance",
+  "box": [
+   48,
+   482.1,
+   294,
+   41.4
+  ],
+  "font": "600 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "aui-md-table my-2 max-w-full overflow-x-auto rounded-[0.375rem] border border-(--ui-stroke-tertiary)",
+  "text": "",
+  "box": [
+   28,
+   533.8,
+   356,
+   167.9
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "border": "1px solid color(srgb 0.94902 0.94902 0.94902 / 0.1)",
+  "radius": "6px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block overflow-hidden text-ellipsis whitespace-nowrap",
+  "text": "Area",
+  "box": [
+   39,
+   540.8,
+   80.2,
+   20.6
+  ],
+  "font": "600 12px/20.5715px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block overflow-hidden text-ellipsis whitespace-nowrap",
+  "text": "Owner",
+  "box": [
+   139.2,
+   540.8,
+   38,
+   20.6
+  ],
+  "font": "600 12px/20.5715px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block overflow-hidden text-ellipsis whitespace-nowrap",
+  "text": "Status",
+  "box": [
+   197.2,
+   540.8,
+   123.3,
+   20.6
+  ],
+  "font": "600 12px/20.5715px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block overflow-hidden text-ellipsis whitespace-nowrap",
+  "text": "Done",
+  "box": [
+   340.5,
+   540.8,
+   32.5,
+   20.6
+  ],
+  "font": "600 12px/20.5715px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "Global rail",
+  "box": [
+   29,
+   567.9,
+   100.2,
+   51
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "Mika",
+  "box": [
+   129.2,
+   567.9,
+   58,
+   51
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-semibold",
+  "text": "Shipped",
+  "box": [
+   197.2,
+   574.4,
+   57,
+   19
+  ],
+  "font": "600 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "100%",
+  "box": [
+   330.5,
+   567.9,
+   52.5,
+   51
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "Split panes",
+  "box": [
+   29,
+   618.9,
+   100.2,
+   31.3
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "Jo",
+  "box": [
+   129.2,
+   618.9,
+   58,
+   31.3
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "In review",
+  "box": [
+   187.2,
+   618.9,
+   143.3,
+   31.3
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "80%",
+  "box": [
+   330.5,
+   618.9,
+   52.5,
+   31.3
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "sync",
+  "box": [
+   29,
+   650.2,
+   100.2,
+   50.6
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "code",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "projects.db",
+  "box": [
+   39,
+   657.2,
+   76,
+   38.3
+  ],
+  "font": "500 12.6px/17.325px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgba(255, 255, 255, 0.88)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "pad": "1px 4px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "小林",
+  "box": [
+   129.2,
+   650.2,
+   58,
+   50.6
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "Blocked on the migration script",
+  "box": [
+   187.2,
+   650.2,
+   143.3,
+   50.6
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "td",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "px-2.5 py-1.5 align-top text-[length:var(--conversation-text-font-size)] leading-snug",
+  "text": "35%",
+  "box": [
+   330.5,
+   650.2,
+   52.5,
+   50.6
+  ],
+  "font": "500 14px/19.25px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 10px"
+ },
+ {
+  "tag": "div",
+  "slot": "code-card",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/code relative min-w-0 max-w-full overflow-hidden rounded-[0.625rem] bg-(--ui-bg-editor) [--expandable-fade-from:var(--ui-bg-editor)] text-[length:var(--co",
+  "text": "",
+  "box": [
+   28,
+   713.8,
+   356,
+   38.2
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "6px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-3",
+  "text": "",
+  "box": [
+   352,
+   735.8,
+   12,
+   12
+  ],
+  "font": "500 12px/19.2px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "code-card-body",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "font-mono text-[length:calc(0.7rem*var(--conversation-text-scale,1))] leading-relaxed text-foreground/90 [&_pre]:m-0 [&_pre]:overflow-x-auto [&_pre]:scrollbar-o",
+  "text": "",
+  "box": [
+   28,
+   713.8,
+   356,
+   38.2
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "oklab(0.961145 0.00004372 0.0000192523 / 0.9)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "cat",
+  "box": [
+   40,
+   725.8,
+   28,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(220, 189, 251)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "docs/launch/q4-checklist.md",
+  "box": [
+   68,
+   725.8,
+   196,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(209, 215, 224)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "|",
+  "box": [
+   264,
+   725.8,
+   14,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(244, 112, 103)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "head",
+  "box": [
+   278,
+   725.8,
+   35,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(220, 189, 251)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "-",
+  "box": [
+   313,
+   725.8,
+   7,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(209, 215, 224)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "20",
+  "box": [
+   320,
+   725.8,
+   14,
+   14
+  ],
+  "font": "400 11.2px/18.2px \"JetBrains Mono\"",
+  "ls": "normal",
+  "color": "rgb(108, 182, 255)"
+ },
+ {
+  "tag": "p",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "wrap-anywhere leading-(--dt-line-height)",
+  "text": "Next: review the migration script with Jo.",
+  "box": [
+   42,
+   764,
+   342,
+   22.4
+  ],
+  "font": "500 14px/22.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_msg-footer",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-h-6 flex-col items-end gap-1 pr-(--message-text-indent) pl-(--message-text-indent)",
+  "text": "",
+  "box": [
+   28,
+   786.4,
+   356,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_msg-actions",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative flex flex-row items-center justify-end gap-1.5 py-1.5 opacity-0 pointer-events-none in-data-response-hover:pointer-events-auto in-data-response-hover:o",
+  "text": "",
+  "box": [
+   292,
+   786.4,
+   92,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Copy",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   292,
+   786.4,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "3px",
+  "opacity": "0.5"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-3.5",
+  "text": "",
+  "box": [
+   307,
+   801.4,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "dropdown-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": "More actions",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   340,
+   786.4,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "3px",
+  "opacity": "0.5"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-3.5",
+  "text": "",
+  "box": [
+   355,
+   801.4,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_composer-clearance",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "shrink-0",
+  "text": "",
+  "box": [
+   28,
+   830.4,
+   356,
+   120
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_wheel-scroll-shield",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "pointer-events-none z-30 hidden",
+  "text": "",
+  "box": [
+   16,
+   -25,
+   380,
+   975.4
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-arrow-down",
+  "text": "",
+  "box": [
+   154.7,
+   781.5,
+   12.6,
+   12.6
+  ],
+  "font": "400 14px/14px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Scroll to bottom",
+  "box": [
+   172.7,
+   780.6,
+   84.6,
+   14.4
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "rounded-2xl border-2 border-dashed absolute inset-2 border-[color-mix(in_srgb,var(--dt-composer-ring)_55%,transparent)] bg-[color-mix(in_srgb,var(--dt-card)_55%",
+  "text": "",
+  "box": [
+   8,
+   14,
+   396,
+   893
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.0818039 0.0818039 0.11349 / 0.55)",
+  "border": "2px dashed color(srgb 0.521569 0.521569 1 / 0.55)",
+  "radius": "14.4px"
+ },
+ {
+  "tag": "div",
+  "slot": "workspace-page-layer",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "absolute inset-0",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-scroll",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "page-scroll",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "h1",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Hermes Market",
+  "box": [
+   30,
+   30,
+   352,
+   44
+  ],
+  "font": "400 40px/44px Oswald",
+  "ls": "-1px",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 4.8px 0px 0px"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-header-description",
+  "text": "Everything Hermes can use: what exists, what’s allowed, and what’s signed in. To",
+  "box": [
+   30,
+   80,
+   352,
+   60
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "a",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "page-description-link",
+  "text": "Agent settings",
+  "box": [
+   181,
+   120,
+   98,
+   19
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-header-sentinel",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-header-sentinel",
+  "text": "",
+  "box": [
+   14,
+   163,
+   384,
+   1
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-sticky-bar",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-sticky-bar",
+  "text": "",
+  "box": [
+   14,
+   164,
+   384,
+   155
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-sticky-row",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-sticky-row",
+  "text": "",
+  "box": [
+   14,
+   164,
+   384,
+   53
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 16px 8px"
+ },
+ {
+  "tag": "button",
+  "slot": "page-nav-toggle",
+  "testid": null,
+  "role": null,
+  "label": "Show sidebar",
+  "cls": "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-vis",
+  "text": "",
+  "box": [
+   30,
+   164,
+   44,
+   44
+  ],
+  "font": "600 20px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)",
+  "bg": "color(srgb 0.0718391 0.0718391 0.175468 / 0.696)",
+  "radius": "3px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-layout-sidebar-left-off leading-none",
+  "text": "",
+  "box": [
+   44,
+   178,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-tab-label",
+  "text": "Plugins",
+  "box": [
+   82,
+   175,
+   51,
+   20
+  ],
+  "font": "600 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-tab-count",
+  "text": "0",
+  "box": [
+   139,
+   178,
+   7,
+   16
+  ],
+  "font": "500 12px/15.9996px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-tab-label",
+  "text": "Skills",
+  "box": [
+   194,
+   175,
+   33,
+   20
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-tab-count",
+  "text": "38",
+  "box": [
+   233,
+   178,
+   14,
+   16
+  ],
+  "font": "500 12px/15.9996px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": "page-tabs-indicator",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-tabs-indicator",
+  "text": "",
+  "box": [
+   82,
+   207,
+   76,
+   2
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.9)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-sticky-row-tab-trailing",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "page-sticky-tab-actions",
+  "text": "",
+  "box": [
+   267,
+   164,
+   96,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Install from Git",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   267,
+   164,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-add",
+  "text": "",
+  "box": [
+   281,
+   178,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Plugin options",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   319,
+   164,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-4",
+  "text": "",
+  "box": [
+   333,
+   178,
+   16,
+   16
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "page-sticky-row-secondary",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-page-sticky-row portal-page-sticky-row-secondary",
+  "text": "",
+  "box": [
+   14,
+   217,
+   384,
+   102
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "6px 16px 8px"
+ },
+ {
+  "tag": "div",
+  "slot": "search-field",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "inline-flex min-w-0 max-w-full items-center transition-[color,border-color,opacity] w-full gap-2 rounded-full border border-(--ui-stroke-tertiary) bg-(--ui-bg-q",
+  "text": "",
+  "box": [
+   30,
+   223,
+   352,
+   36
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.04)",
+  "border": "1px solid color(srgb 0.94902 0.94902 0.94902 / 0.24)",
+  "radius": "3px",
+  "pad": "0px 12px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "pointer-events-none shrink-0 text-muted-foreground/70 size-4",
+  "text": "",
+  "box": [
+   43,
+   233,
+   16,
+   16
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "oklab(0.961145 0.00004372 0.0000192523 / 0.448)"
+ },
+ {
+  "tag": "div",
+  "slot": "segmented-control",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "inline-grid w-fit grid-flow-col gap-0.5 rounded-[5px] bg-(--ui-bg-tertiary) p-0.5 auto-cols-max",
+  "text": "",
+  "box": [
+   30,
+   271,
+   149,
+   36
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.04)",
+  "border": "1px solid color(srgb 0.94902 0.94902 0.94902 / 0.18)",
+  "radius": "3px",
+  "pad": "3px",
+  "shadow": "color(srgb 0.94902 0.94902 0.94902 / 0.24) 0px 0px 0px 1px inset"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex items-center justify-center gap-1 rounded-[3px] px-2.5 py-0.5 text-[0.6875rem] font-medium transition-colors hover:transition-none disabled:cursor-default ",
+  "text": "All",
+  "box": [
+   34,
+   275,
+   42,
+   44
+  ],
+  "font": "600 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0 0 0.94902 / 0.25)",
+  "radius": "2px",
+  "pad": "2px 12px",
+  "shadow": "rgb(133, 133, 255) 0px 0px 0px 0.5px inset"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex items-center justify-center gap-1 rounded-[3px] px-2.5 py-0.5 text-[0.6875rem] font-medium transition-colors hover:transition-none disabled:cursor-default ",
+  "text": "Installed",
+  "box": [
+   78,
+   275,
+   97,
+   44
+  ],
+  "font": "600 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "2px",
+  "pad": "2px 12px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "catalog-count",
+  "text": "5",
+  "box": [
+   155,
+   287.2,
+   8,
+   19.6
+  ],
+  "font": "600 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Filters",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   290,
+   267,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   305,
+   282,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Sort by",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   338,
+   267,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-sort-precedence",
+  "text": "",
+  "box": [
+   352,
+   281,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "sr-only",
+  "text": "3,069 results",
+  "box": [
+   29,
+   222,
+   1,
+   1
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "h2",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Discover Plugins",
+  "box": [
+   30,
+   375,
+   113,
+   15.4
+  ],
+  "font": "600 14px/15.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "img",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "block w-full object-contain catalog-card-image aspect-[2/1]",
+  "text": "",
+  "box": [
+   30,
+   430.4,
+   352,
+   117.3
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "6px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "min-w-0 truncate",
+  "text": "NousResearch",
+  "box": [
+   30,
+   559.7,
+   84,
+   18
+  ],
+  "font": "500 12px/18px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "row-button",
+  "testid": null,
+  "role": null,
+  "label": "hermes-memory-wiki",
+  "cls": "min-w-0 flex-1 text-left font-semibold leading-snug after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none focus-visible:after:outline-",
+  "text": "",
+  "box": [
+   30,
+   589.7,
+   352,
+   44
+  ],
+  "font": "600 13px/17.875px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "catalog-card-title line-clamp-2 min-w-0 break-words text-lg",
+  "text": "Hermes Memory Wiki",
+  "box": [
+   30,
+   593,
+   352,
+   37.3
+  ],
+  "font": "600 24px/37.3333px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "catalog-card-description line-clamp-4 min-h-0 text-[length:var(--conversation-caption-font-size)] leading-relaxed text-(--ui-text-secondary)",
+  "text": "Memory Wiki dashboard tab and opt-in native Desktop page: browsable subject page",
+  "box": [
+   30,
+   641.7,
+   352,
+   58.5
+  ],
+  "font": "500 12px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": "badge",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "inline-flex w-fit shrink-0 items-center gap-1 rounded-[3px] font-medium whitespace-nowrap [&_svg]:pointer-events-none bg-primary/10 text-primary px-1 py-px text",
+  "text": "",
+  "box": [
+   30,
+   724.2,
+   50,
+   20
+  ],
+  "font": "600 12px/18px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(133, 133, 255)",
+  "bg": "color(srgb 0 0 0.94902 / 0.1)",
+  "radius": "2px",
+  "pad": "1px 4px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "truncate",
+  "text": "Official",
+  "box": [
+   34,
+   725.2,
+   42,
+   18
+  ],
+  "font": "600 12px/18px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(133, 133, 255)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex shrink-0 items-center gap-0.5 text-[0.65rem] text-(--ui-text-tertiary)",
+  "text": "929",
+  "box": [
+   278.6,
+   726.4,
+   30.4,
+   15.6
+  ],
+  "font": "500 10.4px/15.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-star-full",
+  "text": "",
+  "box": [
+   278.6,
+   729,
+   10.4,
+   10.4
+  ],
+  "font": "400 10.4px/10.4px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "button",
+  "testid": null,
+  "role": null,
+  "label": "Install hermes-memory-wiki",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[2.5px] font-medium whitespace-nowrap transition-all duration-100 focus-visible:outline-",
+  "text": "Install",
+  "box": [
+   321,
+   712.2,
+   61,
+   44
+  ],
+  "font": "600 11px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "pad": "2px 6px",
+  "shadow": "color(srgb 0.94902 0.94902 0.94902 / 0.18) 0px 0px 0px 1px inset"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   327,
+   728.2,
+   12,
+   12
+  ],
+  "font": "600 11px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "button",
+  "testid": null,
+  "role": null,
+  "label": "Previous featured",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   117,
+   788.2,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "shadow": "color(srgb 0.94902 0.94902 0.94902 / 0.18) 0px 0px 0px 1px inset"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   133,
+   804.2,
+   12,
+   12
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": "1 of 5",
+  "cls": "catalog-featured-dot is-active",
+  "text": "",
+  "box": [
+   173,
+   807.2,
+   18,
+   6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(242, 242, 242)",
+  "radius": "999px"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": "2 of 5",
+  "cls": "catalog-featured-dot",
+  "text": "",
+  "box": [
+   197,
+   807.2,
+   6,
+   6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "999px"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": "3 of 5",
+  "cls": "catalog-featured-dot",
+  "text": "",
+  "box": [
+   209,
+   807.2,
+   6,
+   6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "999px"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": "4 of 5",
+  "cls": "catalog-featured-dot",
+  "text": "",
+  "box": [
+   221,
+   807.2,
+   6,
+   6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "999px"
+ },
+ {
+  "tag": "button",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": "5 of 5",
+  "cls": "catalog-featured-dot",
+  "text": "",
+  "box": [
+   233,
+   807.2,
+   6,
+   6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "999px"
+ },
+ {
+  "tag": "button",
+  "slot": "button",
+  "testid": null,
+  "role": null,
+  "label": "Next featured",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   251,
+   788.2,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "shadow": "color(srgb 0.94902 0.94902 0.94902 / 0.18) 0px 0px 0px 1px inset"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   267,
+   804.2,
+   12,
+   12
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "h2",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Official Plugins",
+  "box": [
+   30,
+   864.2,
+   269,
+   15.4
+  ],
+  "font": "600 14px/15.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "p",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Built and maintained by Nous Research.",
+  "box": [
+   30,
+   885.6,
+   269,
+   21
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ }
+]

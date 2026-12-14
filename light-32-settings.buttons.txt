@@ -1,0 +1,32 @@
+ | U1-ref10byy0 Outline the key milestones  |  | compact-tab-picker
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 3s |  | disclosure-row-toggle
+ | ThoughtThe checklist lives under docs/la |  | disclosure-row-toggle
+ | Ran ls -la docs/launch |  | disclosure-row-toggle
+Dismiss |  |  | button
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Search settings | Search settings…Ctrl K |  | 
+ | Got it |  | button
+ | Go to agent settings |  | settings-home-banner-agent-settings
+ | Account & PlanYour Nous account, plan an |  | 
+ | UsageHow much AI you have used, by model |  | 
+ | Chats & HistoryArchiving old chats, and  |  | 
+ | Backup & TransferBack up your settings,  |  | 
+ | Models & fallbacksMain model, fallback c |  | 
+ | Providers & KeysManage the accounts and  |  | 
+ | AppearanceLight or dark, text size, lang |  | 
+ | NotificationsAlerts when Hermes needs yo |  | 
+ | Keyboard ShortcutsKeys for common action |  | 
+ | MachinesComputers your agents run on, an |  | 
+ | SystemCheck that Hermes is running well  |  | 
+ | About & UpdatesYour version, and getting |  | 
+ | DocumentationGuides and answers on the H |  | 
+ | AdvancedStartup, limits, import and expo |  | 
+Show sidebar |  |  | overlay-nav-toggle
+Back |  |  | overlay-back

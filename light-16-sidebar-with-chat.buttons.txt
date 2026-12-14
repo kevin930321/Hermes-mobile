@@ -1,0 +1,42 @@
+Search |  |  | tooltip-trigger
+Chats | Chats |  | tooltip-trigger
+Agents | Agents |  | tooltip-trigger
+Connections | Connections |  | tooltip-trigger
+Hermes Market | Hermes Market |  | tooltip-trigger
+Library | Library |  | tooltip-trigger
+Routines | Routines |  | tooltip-trigger
+Inbox | Inbox |  | tooltip-trigger
+Notifications | Notifications2 |  | tooltip-trigger
+Settings | Settings |  | global-nav-settings
+Hide chats |  |  | portal-compact-nav-toggle
+ | U1-ref10byy0 Outline the key milestones  |  | compact-tab-picker
+Show right sidebar |  |  | portal-side-panel-toggle
+View |  |  | tooltip-trigger
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 3s |  | disclosure-row-toggle
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+U1-ref10byy0 Outline the key milestones for the Q4 launch |  |  | tooltip-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Add files or links |  |  | tooltip-trigger
+Model · mock: mock-model | Mock Model | model-pill | tooltip-trigger
+Dictate |  |  | tooltip-trigger
+More options |  |  | tooltip-trigger
+Talk to Hermes |  |  | tooltip-trigger
+Filters |  |  | portal-sidebar-filter-toggle
+Search chats |  |  | tooltip-trigger
+New chat | New chatAltN |  | context-menu-trigger
+New group chat |  |  | tooltip-trigger
+Collapse agents for This device | This device |  | row-button
+Device details and actions: This device | Connected |  | popover-trigger
+New agent: This device |  |  | tooltip-trigger
+Collapse agents for This device |  |  | 
+ | Hermes1 chat |  | row-button
+Agent actions: Hermes · This device |  |  | dropdown-menu-trigger
+Collapse: Hermes |  |  | tooltip-trigger
+U1-ref10byy0 Outline the key milestones for the Q4 launch | U1-ref10byy0 Outline the key milestones  |  | row-button
+Chat actions: U1-ref10byy0 Outline the key milestones for the Q4 launch |  |  | dropdown-menu-trigger

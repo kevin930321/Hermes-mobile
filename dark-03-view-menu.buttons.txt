@@ -1,0 +1,13 @@
+Show chats |  |  | portal-compact-nav-toggle
+ | Untitled chat |  | compact-tab-picker
+Show right sidebar |  |  | portal-side-panel-toggle
+View |  |  | tooltip-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Add files or links |  |  | tooltip-trigger
+Model · mock: mock-model | Mock Model | model-pill | tooltip-trigger
+Dictate |  |  | tooltip-trigger
+More options |  |  | tooltip-trigger
+Talk to Hermes |  |  | tooltip-trigger
+ | right sidebar |  | dropdown-menu-item
+ | Terminal |  | dropdown-menu-item
+ | Open settings |  | dropdown-menu-item

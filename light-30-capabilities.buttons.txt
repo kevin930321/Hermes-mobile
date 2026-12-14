@@ -1,0 +1,144 @@
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 3s |  | disclosure-row-toggle
+ | ThoughtThe checklist lives under docs/la |  | disclosure-row-toggle
+ | Ran ls -la docs/launch |  | disclosure-row-toggle
+Dismiss |  |  | button
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+Scroll to bottom | Scroll to bottom |  | 
+ | Agent settings |  | 
+Show sidebar |  |  | page-nav-toggle
+Plugins, 0 | Plugins0 |  | 
+Skills, 38 | Skills38 |  | 
+Install from Git |  |  | tooltip-trigger
+Plugin options |  |  | tooltip-trigger
+ | All |  | 
+ | Installed 5 |  | 
+Filters |  |  | tooltip-trigger
+Sort by |  |  | tooltip-trigger
+hermes-memory-wiki | Hermes Memory Wiki |  | row-button
+Install hermes-memory-wiki | Install |  | button
+blender | Blender |  | row-button
+Install blender | Install |  | button
+touchdesigner | Touchdesigner |  | row-button
+Install touchdesigner | Install |  | button
+hermes-telegram-business | Hermes Telegram Business |  | row-button
+Install hermes-telegram-business | Install |  | button
+claude-subscription-directsdk | Claude Subscription Directsdk |  | row-button
+Install claude-subscription-directsdk | Install |  | button
+Previous featured |  |  | button
+1 of 5 |  |  | 
+2 of 5 |  |  | 
+3 of 5 |  |  | 
+4 of 5 |  |  | 
+5 of 5 |  |  | 
+Next featured |  |  | button
+Add accent-picker |  |  | tooltip-trigger
+accent-picker | Accent Picker |  | row-button
+Add agent-importers |  |  | tooltip-trigger
+agent-importers | Agent Importers |  | row-button
+Add bubblewrap |  |  | tooltip-trigger
+bubblewrap | Bubblewrap |  | row-button
+Add camofox |  |  | tooltip-trigger
+camofox | Camofox |  | row-button
+Add elevenlabs-music |  |  | tooltip-trigger
+elevenlabs-music | Elevenlabs Music |  | row-button
+Add elevenlabs-sound-effects |  |  | tooltip-trigger
+elevenlabs-sound-effects | Elevenlabs Sound Effects |  | row-button
+Add feishu |  |  | tooltip-trigger
+feishu | Feishu |  | row-button
+Add advanced-delegation |  |  | tooltip-trigger
+advanced-delegation | Advanced Delegation |  | row-button
+Add google |  |  | tooltip-trigger
+google | Google |  | row-button
+Add google-meet |  |  | tooltip-trigger
+google-meet | Google Meet |  | row-button
+ | Show more |  | button
+Add obsidian |  |  | tooltip-trigger
+obsidian | Obsidian |  | row-button
+Add pay |  |  | tooltip-trigger
+pay | Pay |  | row-button
+Add nvidia-nvflare |  |  | tooltip-trigger
+nvidia-nvflare | Nvidia Nvflare |  | row-button
+Add pay-cli |  |  | tooltip-trigger
+pay-cli | Pay Cli |  | row-button
+Add cua-spaces |  |  | tooltip-trigger
+cua-spaces | Cua Spaces |  | row-button
+Add fish-audio |  |  | tooltip-trigger
+fish-audio | Fish Audio |  | row-button
+Add tinyfish |  |  | tooltip-trigger
+tinyfish | Tinyfish |  | row-button
+Add nvidia-switchyard |  |  | tooltip-trigger
+nvidia-switchyard | Nvidia Switchyard |  | row-button
+Add nvidia-compass |  |  | tooltip-trigger
+nvidia-compass | Nvidia Compass |  | row-button
+Add nvidia-app |  |  | tooltip-trigger
+nvidia-app | Nvidia App |  | row-button
+ | Show more |  | button
+ | Memory |  | button
+ | See all |  | button
+Add hindsight |  |  | tooltip-trigger
+hindsight | Hindsight |  | row-button
+Add mem0 |  |  | tooltip-trigger
+mem0 | Mem0 |  | row-button
+Add openviking |  |  | tooltip-trigger
+openviking | Openviking |  | row-button
+Add cognee |  |  | tooltip-trigger
+cognee | Cognee |  | row-button
+Add agentmemory |  |  | tooltip-trigger
+agentmemory | Agentmemory |  | row-button
+Add honcho |  |  | tooltip-trigger
+honcho | Honcho |  | row-button
+Add reme |  |  | tooltip-trigger
+reme | Reme |  | row-button
+Add mnemosyne |  |  | tooltip-trigger
+mnemosyne | Mnemosyne |  | row-button
+Add memanto |  |  | tooltip-trigger
+memanto | Memanto |  | row-button
+ | Tools |  | button
+ | See all |  | button
+Add anarlog |  |  | tooltip-trigger
+anarlog | Anarlog |  | row-button
+Add phone-harness |  |  | tooltip-trigger
+phone-harness | Phone Harness |  | row-button
+Add treg |  |  | tooltip-trigger
+treg | Treg |  | row-button
+Add autorag |  |  | tooltip-trigger
+autorag | Autorag |  | row-button
+Add omh |  |  | tooltip-trigger
+omh | Omh |  | row-button
+Add yogurt |  |  | tooltip-trigger
+yogurt | Yogurt |  | row-button
+Add nvidia-bionemo |  |  | tooltip-trigger
+nvidia-bionemo | Nvidia Bionemo |  | row-button
+Add nvidia-skills |  |  | tooltip-trigger
+nvidia-skills | Nvidia Skills |  | row-button
+Add nvidia-tao-toolkit |  |  | tooltip-trigger
+nvidia-tao-toolkit | Nvidia Tao Toolkit |  | row-button
+ | Web & Browser |  | button
+ | See all |  | button
+Add hermes-browser-extension |  |  | tooltip-trigger
+hermes-browser-extension | Hermes Browser Extension |  | row-button
+Add unbrowse |  |  | tooltip-trigger
+unbrowse | Unbrowse |  | row-button
+Add web-search-plus |  |  | tooltip-trigger
+web-search-plus | Web Search Plus |  | row-button
+Add you |  |  | tooltip-trigger
+you | You |  | row-button
+Add web-forage |  |  | tooltip-trigger
+web-forage | Web Forage |  | row-button
+Add browserpaw |  |  | tooltip-trigger
+browserpaw | Browserpaw |  | row-button
+Add parallel-search |  |  | tooltip-trigger
+parallel-search | Parallel Search |  | row-button
+Add browserless |  |  | tooltip-trigger
+browserless | Browserless |  | row-button
+Add hermes-plugin-chrome-profiles |  |  | tooltip-trigger
+hermes-plugin-chrome-profiles | Hermes Plugin Chrome Profiles |  | row-button
+ | Show more |  | button
+ | Submit Mod |  | button
+ | Developer Docs |  | button

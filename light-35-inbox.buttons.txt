@@ -1,0 +1,15 @@
+Show sidebar |  |  | portal-workspace-page-nav-toggle
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 3s |  | disclosure-row-toggle
+ | ThoughtThe checklist lives under docs/la |  | disclosure-row-toggle
+ | Ran ls -la docs/launch |  | disclosure-row-toggle
+Dismiss |  |  | button
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Refresh |  |  | tooltip-trigger
+ | Routines |  | button

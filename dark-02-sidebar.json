@@ -1,0 +1,2667 @@
+[
+ {
+  "tag": "div",
+  "slot": "sidebar-wrapper",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/sidebar-wrapper flex w-full has-data-[variant=inset]:bg-sidebar h-full min-h-0 flex-col bg-background",
+  "text": "",
+  "box": [
+   0,
+   0,
+   412,
+   915
+  ],
+  "font": "400 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(7, 7, 26)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex h-full min-h-0 w-screen flex-col bg-(--ui-bg-chrome) text-(--ui-text-primary)",
+  "text": "",
+  "box": [
+   0,
+   0,
+   412,
+   915
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.05 0.05 0.104094)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.05 0.05 0.104094), color(srgb 0.05 0.05 0.104094))"
+ },
+ {
+  "tag": "nav",
+  "slot": "global-nav",
+  "testid": null,
+  "role": null,
+  "label": "Hermes",
+  "cls": "portal-rail portal-global-nav shrink-0",
+  "text": "",
+  "box": [
+   0,
+   0,
+   80,
+   915
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.05 0.05 0.104094)",
+  "pad": "20px 12px 16px"
+ },
+ {
+  "tag": "div",
+  "slot": "global-nav-header",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-nav-header",
+  "text": "",
+  "box": [
+   12,
+   20,
+   56,
+   32
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 0px 0px 18px"
+ },
+ {
+  "tag": "span",
+  "slot": "global-nav-badge",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-nav-wing-badge",
+  "text": "",
+  "box": [
+   30,
+   22,
+   20,
+   28
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(0, 0, 242)",
+  "radius": "2px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-nav-wing-glyph",
+  "text": "",
+  "box": [
+   31,
+   22.7,
+   18,
+   26.6
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-4",
+  "text": "",
+  "box": [
+   64,
+   28,
+   16,
+   16
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "div",
+  "slot": "rail-core",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-rail-group min-h-0 flex-1 overflow-y-auto",
+  "text": "",
+  "box": [
+   9,
+   61,
+   62,
+   745
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "3px"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Chats",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   64,
+   40,
+   40
+  ],
+  "font": "600 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.1)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-comment-discussion",
+  "text": "",
+  "box": [
+   30,
+   74,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Agents",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   112,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-rail-robot bg-current",
+  "text": "",
+  "box": [
+   30,
+   122,
+   20,
+   20
+  ],
+  "font": "500 20px/28.572px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Connections",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   160,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-symbol-misc",
+  "text": "",
+  "box": [
+   30,
+   170,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Hermes Market",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   208,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-plug",
+  "text": "",
+  "box": [
+   30,
+   218,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Library",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   256,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-files",
+  "text": "",
+  "box": [
+   30,
+   266,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Routines",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   304,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-clock",
+  "text": "",
+  "box": [
+   30,
+   314,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Inbox",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   352,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-inbox",
+  "text": "",
+  "box": [
+   30,
+   362,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Notifications",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   811,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-bell",
+  "text": "",
+  "box": [
+   30,
+   821,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "span",
+  "slot": "rail-alert",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   48,
+   819,
+   6,
+   6
+  ],
+  "font": "500 20px/28.572px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "bg": "rgb(0, 0, 242)",
+  "radius": "999px",
+  "shadow": "color(srgb 0.05 0.05 0.104094) 0px 0px 0px 2px"
+ },
+ {
+  "tag": "button",
+  "slot": "global-nav-settings",
+  "testid": null,
+  "role": null,
+  "label": "Settings",
+  "cls": "portal-nav-row",
+  "text": "",
+  "box": [
+   20,
+   859,
+   40,
+   40
+  ],
+  "font": "500 14px/20.0004px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)",
+  "radius": "8px",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-settings-gear",
+  "text": "",
+  "box": [
+   30,
+   869,
+   20,
+   20
+  ],
+  "font": "400 20px/20px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.72)"
+ },
+ {
+  "tag": "span",
+  "slot": "global-nav-live",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "sr-only",
+  "text": "",
+  "box": [
+   11,
+   19,
+   1,
+   1
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "layout-cover",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex min-h-0 min-w-0 flex-1",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "layout-tree",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative flex min-h-0 min-w-0 flex-1",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-(--ui-editor-surface-background)",
+  "text": "",
+  "box": [
+   0,
+   6,
+   412,
+   909
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.0564334 0.0564334 0.137839 / 0.886))"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-chat-bar-leading",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-chat-bar-leading",
+  "text": "",
+  "box": [
+   8,
+   6,
+   44,
+   48
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "portal-compact-nav-toggle",
+  "testid": null,
+  "role": null,
+  "label": "Hide chats",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   8,
+   8,
+   44,
+   44
+  ],
+  "font": "600 20px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "bg": "color(srgb 0.107759 0.107759 0.248884 / 0.7424)",
+  "radius": "3px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-menu leading-none",
+  "text": "",
+  "box": [
+   22,
+   22,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "compact-tab-picker",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "inline-flex cursor-pointer items-center gap-1.5 rounded-[2.5px] font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-visible:outline-hidd",
+  "text": "",
+  "box": [
+   56,
+   8,
+   248,
+   44
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "pad": "8px 12px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "truncate",
+  "text": "Untitled chat",
+  "box": [
+   68,
+   20,
+   88,
+   20
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-down",
+  "text": "",
+  "box": [
+   276,
+   22,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-chat-bar-tools",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-chat-bar-tools",
+  "text": "",
+  "box": [
+   308,
+   6,
+   96,
+   48
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 0px 0px 4px"
+ },
+ {
+  "tag": "button",
+  "slot": "portal-side-panel-toggle",
+  "testid": null,
+  "role": null,
+  "label": "Show right sidebar",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   312,
+   8,
+   44,
+   44
+  ],
+  "font": "600 20px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)",
+  "bg": "color(srgb 0.0718391 0.0718391 0.175468 / 0.696)",
+  "radius": "3px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-layout-sidebar-right leading-none",
+  "text": "",
+  "box": [
+   326,
+   22,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "View",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   360,
+   8,
+   44,
+   44
+  ],
+  "font": "600 20px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)",
+  "bg": "color(srgb 0.0718391 0.0718391 0.175468 / 0.696)",
+  "radius": "3px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-chevron-down leading-none",
+  "text": "",
+  "box": [
+   374,
+   22,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.4)"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-bounds",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative min-h-0 max-w-full flex-1 overflow-hidden bg-(--ui-chat-surface-background) contain-[layout_paint]",
+  "text": "",
+  "box": [
+   0,
+   54,
+   412,
+   861
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "thread",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative grid h-full min-h-0 max-w-full grid-rows-[minmax(0,1fr)] overflow-hidden bg-transparent contain-[layout_paint]",
+  "text": "",
+  "box": [
+   0,
+   54,
+   412,
+   861
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_thread-viewport",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-full overflow-x-hidden overflow-y-auto overscroll-contain",
+  "text": "",
+  "box": [
+   0,
+   54,
+   412,
+   757
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_thread-content",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative mx-auto flex min-h-full w-full max-w-(--composer-width) min-w-0 flex-col px-6 pt-[calc(var(--titlebar-height)-0.5rem)]",
+  "text": "",
+  "box": [
+   16,
+   54,
+   380,
+   757
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 12px"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_composer-clearance",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "shrink-0",
+  "text": "",
+  "box": [
+   28,
+   54,
+   356,
+   120
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "aui_wheel-scroll-shield",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "pointer-events-none z-30 hidden",
+  "text": "",
+  "box": [
+   16,
+   54,
+   380,
+   757
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-arrow-down",
+  "text": "",
+  "box": [
+   154.7,
+   683.5,
+   12.6,
+   12.6
+  ],
+  "font": "400 14px/14px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "Scroll to bottom",
+  "box": [
+   172.7,
+   682.6,
+   84.6,
+   14.4
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "rounded-2xl border-2 border-dashed absolute inset-2 border-[color-mix(in_srgb,var(--dt-composer-ring)_55%,transparent)] bg-[color-mix(in_srgb,var(--dt-card)_55%",
+  "text": "",
+  "box": [
+   8,
+   62,
+   396,
+   845
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.0818039 0.0818039 0.11349 / 0.55)",
+  "border": "2px dashed color(srgb 0.521569 0.521569 1 / 0.55)",
+  "radius": "14.4px"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-dock",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/composer-dock z-30 flex flex-col absolute bottom-0 left-1/2 max-w-full -translate-x-1/2",
+  "text": "",
+  "box": [
+   11,
+   370.5,
+   390,
+   198
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "h1",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "discovery-welcome-title",
+  "text": "Welcome back.",
+  "box": [
+   16,
+   370.5,
+   380,
+   33
+  ],
+  "font": "400 30px/33px Oswald",
+  "ls": "-1px",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "p",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "discovery-landing-subtitle",
+  "text": "What would you like your agent to work on?",
+  "box": [
+   16,
+   419.5,
+   380,
+   21
+  ],
+  "font": "500 14px/21px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "form",
+  "slot": "composer-root",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/composer relative w-full overflow-visible rounded-2xl",
+  "text": "",
+  "box": [
+   11,
+   456.5,
+   390,
+   112
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "14.4px",
+  "pad": "0px 5px"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-surface",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "group/composer-surface relative z-4 isolate grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden rounded-[inherit] border border-[color-mix(in_sr",
+  "text": "",
+  "box": [
+   16,
+   456.5,
+   380,
+   112
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "border": "1px solid color(srgb 0.94902 0.94902 0.94902 / 0.1)",
+  "radius": "12px",
+  "pad": "7px 7px 9px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-edge",
+  "text": "",
+  "box": [
+   17,
+   565.5,
+   378,
+   2
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bgImage": "linear-gradient(to right, rgb(0, 0, 242), rgb(170, 21, 21) 84.135%, rgb(221, 214, 28))",
+  "opacity": "0.4"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-(--composer-fill) transition-[background-color] duration-150 ease-out",
+  "text": "",
+  "box": [
+   17,
+   457.5,
+   378,
+   108
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.088752 0.088752 0.190009)",
+  "radius": "12px"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-fade",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "relative z-1 flex min-h-0 w-full flex-col gap-(--composer-row-gap) overflow-hidden rounded-[inherit] px-(--composer-surface-pad-x) py-(--composer-surface-pad-y)",
+  "text": "",
+  "box": [
+   24,
+   464.5,
+   364,
+   94
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "12px"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-composer-body",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-body",
+  "text": "",
+  "box": [
+   24,
+   464.5,
+   364,
+   94
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-leading-actions",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-add flex items-center",
+  "text": "",
+  "box": [
+   24,
+   522.5,
+   44,
+   28
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Add files or links",
+  "cls": "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-vis",
+  "text": "",
+  "box": [
+   24,
+   514.5,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "10px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-add",
+  "text": "",
+  "box": [
+   34.6,
+   525.1,
+   22.9,
+   22.9
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-rich-input",
+  "testid": null,
+  "role": "textbox",
+  "label": "Message Hermes",
+  "cls": "min-h-(--composer-input-min-height) max-h-(--composer-input-max-height) cursor-text overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] bg-",
+  "text": "",
+  "box": [
+   24,
+   468.5,
+   364,
+   44
+  ],
+  "font": "500 16px/22px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "11px 4px"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-composer-placeholder",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-placeholder",
+  "text": "",
+  "box": [
+   28,
+   479.5,
+   356,
+   22
+  ],
+  "font": "500 15px/22px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-placeholder-word",
+  "text": "Ask",
+  "box": [
+   28,
+   479.5,
+   31,
+   22
+  ],
+  "font": "500 15px/22px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-placeholder-word",
+  "text": "Hermes",
+  "box": [
+   59,
+   479.5,
+   59,
+   22
+  ],
+  "font": "500 15px/22px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-placeholder-word",
+  "text": "anything",
+  "box": [
+   118,
+   479.5,
+   63,
+   22
+  ],
+  "font": "500 15px/22px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-tools",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-tools",
+  "text": "",
+  "box": [
+   134,
+   514.5,
+   254,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-composer-model-slot",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-model",
+  "text": "",
+  "box": [
+   134,
+   514.5,
+   114,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": "model-pill",
+  "role": null,
+  "label": "Model · mock: mock-model",
+  "cls": "inline-flex cursor-pointer items-center justify-center whitespace-nowrap shadow-none transition-all duration-100 focus-visible:outline-hidden focus-visible:bord",
+  "text": "",
+  "box": [
+   134,
+   514.5,
+   114,
+   44
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)",
+  "radius": "8px",
+  "pad": "0px 6px 0px 10px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-model-name truncate",
+  "text": "Mock Model",
+  "box": [
+   144,
+   526.5,
+   82,
+   20
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-pill-caret size-2.5 shrink-0 opacity-50",
+  "text": "",
+  "box": [
+   232,
+   531.5,
+   10,
+   10
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.9)",
+  "opacity": "0.5"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-composer-voice",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-voice",
+  "text": "",
+  "box": [
+   250,
+   514.5,
+   46,
+   44
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "8px",
+  "pad": "0px 2px 0px 0px"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Dictate",
+  "cls": "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-vis",
+  "text": "",
+  "box": [
+   250,
+   514.5,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "10px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-3.5",
+  "text": "",
+  "box": [
+   265,
+   529.5,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "More options",
+  "cls": "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-vis",
+  "text": "",
+  "box": [
+   298,
+   514.5,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "10px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-ellipsis",
+  "text": "",
+  "box": [
+   312,
+   528.5,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "composer-trailing-actions",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-composer-trail flex items-center",
+  "text": "",
+  "box": [
+   344,
+   522.5,
+   44,
+   28
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Talk to Hermes",
+  "cls": "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 focus-vis",
+  "text": "",
+  "box": [
+   344,
+   514.5,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.088752 0.088752 0.190009)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.9)",
+  "radius": "999px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-3.5",
+  "text": "",
+  "box": [
+   359,
+   529.5,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.088752 0.088752 0.190009)"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-composer-live-region",
+  "testid": null,
+  "role": "status",
+  "label": null,
+  "cls": "sr-only top-0 start-0",
+  "text": "",
+  "box": [
+   23,
+   463.5,
+   1,
+   1
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "absolute inset-0 z-30",
+  "text": "",
+  "box": [
+   0,
+   0,
+   412,
+   915
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgba(0, 0, 0, 0.5)"
+ },
+ {
+  "tag": "div",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "absolute inset-y-0 z-40 flex flex-col overflow-hidden bg-(--ui-sidebar-surface-background) shadow-2xl left-0 border-r border-(--ui-stroke-secondary)",
+  "text": "",
+  "box": [
+   80,
+   0,
+   260,
+   915
+  ],
+  "font": "500 13px/19.5px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.022205 0.022205 0.122245)",
+  "pad": "6px 0px 0px",
+  "shadow": "rgba(0, 0, 0, 0.5) 0px 8px 24px 0px"
+ },
+ {
+  "tag": "div",
+  "slot": "sidebar",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground portal-sidebar",
+  "text": "",
+  "box": [
+   80,
+   6,
+   259,
+   909
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.0209227 0.0209227 0.123082 / 0.9559)",
+  "bgImage": "url(\"http://127.0.0.1:38225/assets/portal-noise-dark-CDh7pgHu.png\"), none"
+ },
+ {
+  "tag": "div",
+  "slot": "sidebar-content",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "scrollbar-fade flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto group-data-[collapsible=icon]:overflow-hidden portal-sidebar-content",
+  "text": "",
+  "box": [
+   80,
+   6,
+   259,
+   909
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "0px 10px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-sidebar-wordmark",
+  "text": "Chats",
+  "box": [
+   96,
+   30,
+   44,
+   28
+  ],
+  "font": "400 24px/28px Oswald",
+  "ls": "-1px",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "portal-sidebar-head-actions",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]",
+  "text": "",
+  "box": [
+   235,
+   22,
+   92,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "portal-sidebar-filter-toggle",
+  "testid": null,
+  "role": null,
+  "label": "Filters",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   235,
+   22,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "codicon codicon-list-filter",
+  "text": "",
+  "box": [
+   249,
+   36,
+   16,
+   16
+  ],
+  "font": "400 16px/16px codicon",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Search chats",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   283,
+   22,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   297,
+   36,
+   16,
+   16
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "new-session-split",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-new-session",
+  "text": "",
+  "box": [
+   90,
+   82,
+   239,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.05)",
+  "radius": "3px"
+ },
+ {
+  "tag": "button",
+  "slot": "context-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": "New chat",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[2.5px] text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-a",
+  "text": "",
+  "box": [
+   90,
+   82,
+   239,
+   44
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "3px",
+  "pad": "6px 12px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-new-session-icon",
+  "text": "",
+  "box": [
+   102,
+   96,
+   16,
+   16
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-new-session-label",
+  "text": "New chat",
+  "box": [
+   128,
+   94,
+   189,
+   20
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "section",
+  "slot": "agent-section",
+  "testid": null,
+  "role": null,
+  "label": "Agents",
+  "cls": "portal-section",
+  "text": "",
+  "box": [
+   90,
+   138,
+   239,
+   777
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "sidebar-section-label",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-section-header",
+  "text": "",
+  "box": [
+   90,
+   138,
+   239,
+   62
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "pad": "10px 4px 8px 6px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-section-label",
+  "text": "Agents",
+  "box": [
+   96,
+   162,
+   47,
+   16
+  ],
+  "font": "500 14px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-section-count",
+  "text": "1",
+  "box": [
+   254,
+   159.8,
+   23,
+   20.4
+  ],
+  "font": "600 12px/14.4px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(133, 133, 255)",
+  "bg": "color(srgb 0 0 0.94902 / 0.25)",
+  "radius": "10px",
+  "pad": "3px 8px"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "New group chat",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   281,
+   148,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   296,
+   163,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "div",
+  "slot": "gateway-group",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "data-[drop-hover=true]:outline-2 data-[drop-hover=true]:-outline-offset-2 data-[drop-hover=true]:outline-sidebar-ring",
+  "text": "",
+  "box": [
+   85,
+   200,
+   249,
+   222
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.94902 0.94902 0.94902 / 0.02)",
+  "radius": "12px",
+  "pad": "0px 5px"
+ },
+ {
+  "tag": "div",
+  "slot": "gateway-heading",
+  "testid": null,
+  "role": "group",
+  "label": "This device",
+  "cls": "",
+  "text": "",
+  "box": [
+   85,
+   200,
+   249,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.94902 0.94902 0.94902 / 0.02), color(srgb 0.94902 0.94902 0.94902 / 0.02)), url(\"http://127.0.0.1:38225/assets/portal-",
+  "radius": "12px 12px 0px 0px",
+  "pad": "0px 5px"
+ },
+ {
+  "tag": "button",
+  "slot": "row-button",
+  "testid": null,
+  "role": null,
+  "label": "Collapse agents for This device",
+  "cls": "portal-machine-row",
+  "text": "",
+  "box": [
+   90,
+   202,
+   137,
+   40
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "3px",
+  "pad": "0px 4px 0px 6px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-machine-name",
+  "text": "This device",
+  "box": [
+   110,
+   212,
+   75,
+   20
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "popover-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Device details and actions: This device",
+  "cls": "portal-machine-status",
+  "text": "",
+  "box": [
+   229,
+   200,
+   28,
+   44
+  ],
+  "font": "500 12px/18px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0 0.94902 0.47451 / 0.6)",
+  "radius": "3px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   235,
+   214,
+   16,
+   16
+  ],
+  "font": "500 12px/18px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "sr-only",
+  "text": "Connected",
+  "box": [
+   89,
+   221.5,
+   1,
+   1
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "New agent: This device",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   259,
+   200,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "size-4",
+  "text": "",
+  "box": [
+   273,
+   214,
+   16,
+   16
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   309,
+   214,
+   16,
+   16
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "div",
+  "slot": "agent-group",
+  "testid": null,
+  "role": "group",
+  "label": "Hermes · This device",
+  "cls": "",
+  "text": "",
+  "box": [
+   96,
+   249,
+   227,
+   168
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "div",
+  "slot": "agent-heading",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "data-[drop-hover=true]:outline-2 data-[drop-hover=true]:-outline-offset-2 data-[drop-hover=true]:outline-sidebar-ring",
+  "text": "",
+  "box": [
+   96,
+   249,
+   227,
+   68
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "color(srgb 0.022205 0.022205 0.122245)",
+  "bgImage": "linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(color(srgb 0.1 0.1 0.612471), color(srgb 0.1 0.1 0.612471)), none",
+  "radius": "9px",
+  "pad": "12px 0px 12px 8px",
+  "shadow": "rgba(0, 0, 0, 0.2) 0px 1px 4px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-outline",
+  "text": "",
+  "box": [
+   96,
+   249,
+   227,
+   68
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "row-button",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-chat",
+  "text": "",
+  "box": [
+   104,
+   265.4,
+   127,
+   35.2
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "agent-orb",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-orb portal-agent-avatar",
+  "text": "",
+  "box": [
+   104,
+   269,
+   28,
+   28
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(255, 255, 255)",
+  "radius": "999px"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-orb-art",
+  "text": "",
+  "box": [
+   103,
+   268,
+   30,
+   30
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bgImage": "url(\"http://127.0.0.1:38225/assets/agent-avatars-sheet-Y_C93GqY.avif\")"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-orb-tint",
+  "text": "",
+  "box": [
+   104,
+   269,
+   28,
+   28
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "bg": "rgb(0, 0, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-name",
+  "text": "Hermes",
+  "box": [
+   140,
+   265.4,
+   91,
+   16.8
+  ],
+  "font": "600 14px/16.8px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-subtitle",
+  "text": "1 chat",
+  "box": [
+   140,
+   286.2,
+   91,
+   14.4
+  ],
+  "font": "500 12px/14.4px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "button",
+  "slot": "dropdown-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Agent actions: Hermes · This device",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   233,
+   261,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   248,
+   276,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "span",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-agent-collapse-hold",
+  "text": "",
+  "box": [
+   279,
+   261,
+   44,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)",
+  "radius": "3px"
+ },
+ {
+  "tag": "button",
+  "slot": "tooltip-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Collapse: Hermes",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   279,
+   261,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   294,
+   276,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.7)"
+ },
+ {
+  "tag": "div",
+  "slot": "context-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-session-item",
+  "text": "",
+  "box": [
+   96,
+   323,
+   227,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "session-status",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-row-mark",
+  "text": "",
+  "box": [
+   104,
+   342.5,
+   5,
+   5
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "row-button",
+  "testid": null,
+  "role": null,
+  "label": "Untitled chat",
+  "cls": "portal-session-open",
+  "text": "",
+  "box": [
+   119,
+   323,
+   160,
+   44
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "session-title",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-session-title",
+  "text": "Untitled chat",
+  "box": [
+   119,
+   335,
+   160,
+   20
+  ],
+  "font": "600 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "button",
+  "slot": "dropdown-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Chat actions: Untitled chat",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   279,
+   323,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   294,
+   338,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "context-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-session-item",
+  "text": "",
+  "box": [
+   96,
+   367,
+   227,
+   44
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ },
+ {
+  "tag": "span",
+  "slot": "session-status",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-row-mark",
+  "text": "",
+  "box": [
+   104,
+   386.5,
+   5,
+   5
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "button",
+  "slot": "row-button",
+  "testid": null,
+  "role": null,
+  "label": "U1-ref10byy0 Outline the key milestones for the Q4 launch",
+  "cls": "portal-session-open",
+  "text": "",
+  "box": [
+   119,
+   367,
+   118,
+   44
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": "session-title",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-session-title",
+  "text": "U1-ref10byy0 Outline the key milestones for the Q4 launch",
+  "box": [
+   119,
+   379,
+   118,
+   20
+  ],
+  "font": "500 14px/20px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": "session-meta",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-session-meta",
+  "text": "",
+  "box": [
+   255,
+   381,
+   24,
+   16
+  ],
+  "font": "500 12px/16px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "span",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "portal-type-seg",
+  "text": "now",
+  "box": [
+   255.6,
+   381,
+   23.4,
+   16
+  ],
+  "font": "500 12px/16px \"Mona Sans\"",
+  "ls": "0.12px",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.6)"
+ },
+ {
+  "tag": "button",
+  "slot": "dropdown-menu-trigger",
+  "testid": null,
+  "role": null,
+  "label": "Chat actions: U1-ref10byy0 Outline the key milestones for the Q4 launch",
+  "cls": "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 text-xs leading-4 font-medium whitespace-nowrap shadow-none transition-all duration-100 ",
+  "text": "",
+  "box": [
+   279,
+   367,
+   44,
+   44
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)",
+  "radius": "3px",
+  "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+ },
+ {
+  "tag": "svg",
+  "slot": null,
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "",
+  "text": "",
+  "box": [
+   294,
+   382,
+   14,
+   14
+  ],
+  "font": "600 12px/16px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "color(srgb 0.94902 0.94902 0.94902 / 0.64)"
+ },
+ {
+  "tag": "div",
+  "slot": "sidebar-live-region",
+  "testid": null,
+  "role": null,
+  "label": null,
+  "cls": "sr-only",
+  "text": "",
+  "box": [
+   79,
+   5,
+   1,
+   1
+  ],
+  "font": "500 14px/19.6px \"Mona Sans\"",
+  "ls": "normal",
+  "color": "rgb(242, 242, 242)"
+ }
+]

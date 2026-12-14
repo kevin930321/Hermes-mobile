@@ -1,0 +1,18 @@
+Pin prompts |  |  | aui_user-touch-pin
+Expand message |  |  | aui_user-touch-expand
+Edit message |  |  | aui_user-touch-edit
+Restore checkpoint |  |  | tooltip-trigger
+ | Worked for 2s |  | disclosure-row-toggle
+ | ThoughtThe checklist lives under docs/la |  | disclosure-row-toggle
+ | Ran ls -la docs/launch |  | disclosure-row-toggle
+Dismiss |  |  | button
+Copy code |  |  | tooltip-trigger
+Copy |  |  | tooltip-trigger
+More actions |  |  | dropdown-menu-trigger
+Scroll to bottom | Scroll to bottom |  | 
+Show sidebar |  |  | page-nav-toggle
+All, 0 | All0 |  | 
+Images, 0 | Images0 |  | 
+Files, 0 | Files0 |  | 
+Show more | Show more |  | page-tabs-more
+Refresh |  |  | tooltip-trigger
