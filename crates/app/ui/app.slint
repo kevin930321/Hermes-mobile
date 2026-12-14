@@ -973,7 +973,7 @@ export component AppWindow inherits Window {
                                         Rectangle {
                                             width: min(model-row.preferred-width, 170px);
                                             border-radius: 8px;
-                                            background: model-touch.pressed ? Theme.ink-7 : transparent;
+                                            background: pill-touch.pressed ? Theme.ink-7 : transparent;
                                             model-row := HorizontalLayout {
                                                 padding-left: 10px;
                                                 padding-right: 6px;
@@ -996,7 +996,7 @@ export component AppWindow inherits Window {
                                                     }
                                                 }
                                             }
-                                            model-touch := TouchArea {
+                                            pill-touch := TouchArea {
                                                 clicked => {
                                                     keys.focus();
                                                     App.load-models();

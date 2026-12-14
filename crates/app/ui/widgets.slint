@@ -394,7 +394,7 @@ component Disclosure inherits Rectangle {
                     vertical-alignment: center;
                     overflow: elide;
                     // Hugging its text so the chevron follows it.
-                    width: root.chevron-end ? self.preferred-width : min(self.preferred-width, parent.width - 40px);
+                    horizontal-stretch: 0;
                 }
                 if root.chevron-end: Text {
                     horizontal-stretch: 1;
@@ -461,7 +461,7 @@ component WorkGroup inherits Rectangle {
             color: root.status == 2 ? Theme.danger-ink : Theme.text-4;
             vertical-alignment: center;
             overflow: elide;
-            width: min(self.preferred-width, parent.width - 30px);
+            horizontal-stretch: 0;
         }
         VerticalLayout {
             alignment: center;
