@@ -8,7 +8,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// The scenes, in the order they are rendered.
-pub const SCENES: [&str; 12] = ["conversation", "running", "drawer", "new", "approval", "models", "actions", "settings", "signin", "address", "light", "zh"];
+pub const SCENES: [&str; 13] =
+    ["conversation", "work", "running", "drawer", "new", "approval", "models", "actions", "settings", "signin", "address", "light", "zh"];
 
 fn save(window: &AppWindow, path: &PathBuf) -> Result<(), String> {
     let buffer = window.window().take_snapshot().map_err(|e| e.to_string())?;

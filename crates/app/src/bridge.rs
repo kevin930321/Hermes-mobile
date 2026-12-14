@@ -1,83 +1,17 @@
 //! Engine updates → interface state. Everything here runs on the UI thread.
 
+use crate::transcript::{self, Cache, Context};
 use crate::{platform, App, AppWindow, ChoiceEntry, ModelEntry, ProviderEntry, Row, SessionEntry, Theme, Tr};
-use hermes_core::markdown::{parse_blocks, sanitize_inline, strip_inline, table_text, Block};
 use hermes_core::protocol::model_label;
 use hermes_core::util::{age_label, host_label, now_secs};
-use hermes_core::{Command, Engine, Item, ItemKind, Phase, Prompt, SessionRow, ToolStatus, Update};
-use slint::{ComponentHandle, Model, ModelRc, SharedString, StyledText, VecModel};
+use hermes_core::{Command, Engine, Item, ItemKind, Phase, Prompt, SessionRow, Update};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
 /// How many launch artworks ship (`ui/app.slint` maps the index to an image).
 pub const ARTWORKS: u32 = 5;
-
-fn rich(text: &str) -> StyledText {
-    StyledText::from_markdown(&sanitize_inline(text)).unwrap_or_else(|_| StyledText::from_plain_text(text))
-}
-
-fn row(kind: i32, gap: i32) -> Row {
-    Row { kind, gap, ..Default::default() }
-}
-
-/// The rows one transcript item renders as. `first` is the first item of the conversation
-/// (no space above it).
-pub fn rows_for(item: &Item, first: bool) -> Vec<Row> {
-    let lead = |gap: i32| if first { 0 } else { gap };
-    match item.kind {
-        // 30px between turns (`--portal-conversation-turn-gap`).
-        ItemKind::User => vec![Row { text: item.text.as_str().into(), ..row(0, lead(30)) }],
-        ItemKind::Assistant => {
-            let mut rows = Vec::new();
-            let mut previous_list = false;
-            for block in parse_blocks(&item.text) {
-                // 20px under the prompt (`--turn-block-gap`), 12px between paragraphs.
-                let gap = if rows.is_empty() { lead(20) } else { 12 };
-                let is_list = matches!(block, Block::ListItem { .. });
-                let r = match block {
-                    Block::Paragraph(text) => Row { rich: rich(&text), ..row(1, gap) },
-                    Block::Heading { level, text } => {
-                        Row { text: strip_inline(&text).into(), level: level as i32, ..row(2, if rows.is_empty() { gap } else { 18 }) }
-                    }
-                    Block::Code { lang, text } => Row { text: text.into(), aux: lang.into(), ..row(3, gap) },
-                    Block::ListItem { marker, depth, text } => {
-                        Row { rich: rich(&text), aux: marker.into(), level: depth as i32, ..row(4, if previous_list { 6 } else { gap }) }
-                    }
-                    Block::Quote(text) => Row { rich: rich(&text), ..row(5, gap) },
-                    Block::Rule => row(6, gap + 4),
-                    Block::Table(cells) => Row { text: table_text(&cells).into(), ..row(11, gap) },
-                };
-                previous_list = is_list;
-                rows.push(r);
-            }
-            if let Some(last) = rows.last_mut() {
-                last.busy = item.streaming;
-            }
-            rows
-        }
-        ItemKind::Thinking => vec![Row { text: item.text.trim().into(), busy: item.streaming, ..row(8, lead(14)) }],
-        ItemKind::Tool => {
-            let mut detail = item.detail.clone();
-            if let Some(seconds) = item.duration.filter(|s| *s >= 1.0) {
-                detail = if detail.is_empty() { format!("{seconds:.0}s") } else { format!("{detail} · {seconds:.0}s") };
-            }
-            vec![Row {
-                text: item.title.as_str().into(),
-                aux: detail.into(),
-                extra: item.text.as_str().into(),
-                level: match item.status {
-                    ToolStatus::Running => 0,
-                    ToolStatus::Done => 1,
-                    ToolStatus::Failed => 2,
-                },
-                busy: item.streaming,
-                ..row(7, lead(8))
-            }]
-        }
-        ItemKind::Notice => vec![Row { text: item.text.as_str().into(), ..row(9, lead(18)) }],
-        ItemKind::Error => vec![Row { text: item.text.as_str().into(), ..row(10, lead(14)) }],
-    }
-}
 
 fn choice_label(id: &str, zh: bool) -> (String, i32) {
     let label = match (id, zh) {
@@ -103,8 +37,17 @@ pub struct Ui {
     window: slint::Weak<AppWindow>,
     engine: Option<Engine>,
     rows: Rc<VecModel<Row>>,
-    /// How many rows each transcript item currently occupies, in order.
-    counts: Vec<usize>,
+    /// The stamp of each row the interface holds (see `transcript::Rendered`).
+    stamps: Vec<u64>,
+    items: Vec<Item>,
+    /// Bumped for an item whenever it changes.
+    revs: Vec<u64>,
+    next_rev: u64,
+    cache: Cache,
+    /// Open tool calls, reasoning blocks and work groups, by row key.
+    expanded: HashSet<String>,
+    running: bool,
+    status: String,
     pinned: Rc<VecModel<SessionEntry>>,
     sessions: Rc<VecModel<SessionEntry>>,
     models: Rc<VecModel<ModelEntry>>,
@@ -125,7 +68,14 @@ impl Ui {
             window: window.as_weak(),
             engine,
             rows: Rc::new(VecModel::default()),
-            counts: Vec::new(),
+            stamps: Vec::new(),
+            items: Vec::new(),
+            revs: Vec::new(),
+            next_rev: 0,
+            cache: Cache::default(),
+            expanded: HashSet::new(),
+            running: false,
+            status: String::new(),
             pinned: Rc::new(VecModel::default()),
             sessions: Rc::new(VecModel::default()),
             models: Rc::new(VecModel::default()),
@@ -189,52 +139,51 @@ impl Ui {
         });
     }
 
-    fn rebuild_rows(&mut self, items: &[Item]) {
-        let mut all = Vec::new();
-        self.counts.clear();
-        for (index, item) in items.iter().enumerate() {
-            let rows = rows_for(item, index == 0);
-            self.counts.push(rows.len());
-            all.extend(rows);
-        }
-        self.rows.set_vec(all);
+    fn rev(&mut self) -> u64 {
+        self.next_rev += 1;
+        self.next_rev
     }
 
-    fn append_item(&mut self, item: &Item) {
-        let rows = rows_for(item, self.counts.is_empty());
-        self.counts.push(rows.len());
-        for r in rows {
-            self.rows.push(r);
-        }
-    }
-
-    /// Replace one item's rows in place, touching only the rows that changed: a streaming
-    /// reply rewrites its last block many times a second, and nothing above it should move.
-    fn update_item(&mut self, index: usize, item: &Item) {
-        if index >= self.counts.len() {
-            // An update for an item this view has not been given yet: treat it as the append.
-            if index == self.counts.len() {
-                self.append_item(item);
-            }
-            return;
-        }
-        let offset: usize = self.counts[..index].iter().sum();
-        let old = self.counts[index];
-        let new_rows = rows_for(item, index == 0);
-        let new = new_rows.len();
-        for (k, r) in new_rows.into_iter().enumerate() {
+    /// Lay the transcript out again and hand the interface only the rows that changed.
+    fn render(&mut self) {
+        let zh = self.zh();
+        let ctx = Context { expanded: &self.expanded, running: self.running, status: &self.status, zh };
+        let out = transcript::render(&self.items, &self.revs, &ctx, &mut self.cache);
+        let old = self.rows.row_count();
+        for (k, (row, stamp)) in out.rows.into_iter().zip(out.stamps.iter()).enumerate() {
             if k < old {
-                if self.rows.row_data(offset + k).as_ref() != Some(&r) {
-                    self.rows.set_row_data(offset + k, r);
+                if self.stamps.get(k) != Some(stamp) {
+                    self.rows.set_row_data(k, row);
                 }
             } else {
-                self.rows.insert(offset + k, r);
+                self.rows.push(row);
             }
         }
-        for _ in new..old {
-            self.rows.remove(offset + new);
+        let new = out.stamps.len();
+        while self.rows.row_count() > new {
+            self.rows.remove(self.rows.row_count() - 1);
         }
-        self.counts[index] = new;
+        self.stamps = out.stamps;
+        if let Some(window) = self.window.upgrade() {
+            window.global::<App>().set_live_group(out.live_group);
+        }
+    }
+
+    /// Open the first folded work group (screenshots of the opened state).
+    pub fn open_first_group(&mut self) {
+        let key = (0..self.rows.row_count()).filter_map(|k| self.rows.row_data(k)).find(|r| r.kind == 12).map(|r| r.key.to_string());
+        if let Some(key) = key {
+            self.expanded.insert(key);
+            self.render();
+        }
+    }
+
+    /// Open or close a tool call, a reasoning block or a turn's work.
+    pub fn toggle(&mut self, key: &str) {
+        if !self.expanded.remove(key) {
+            self.expanded.insert(key.to_string());
+        }
+        self.render();
     }
 
     fn show_sessions(&mut self, app: &App) {
@@ -292,6 +241,7 @@ impl Ui {
     pub fn language_changed(&mut self) {
         let Some(window) = self.window.upgrade() else { return };
         self.show_prompt(&window.global::<App>());
+        self.render();
     }
 
     pub fn apply(&mut self, update: Update) {
@@ -408,6 +358,11 @@ impl Ui {
                 app.set_workspace(view.workspace.as_str().into());
                 app.set_status(view.status.as_str().into());
                 app.set_running(view.running);
+                if self.running != view.running || self.status != view.status {
+                    self.running = view.running;
+                    self.status = view.status.clone();
+                    self.render();
+                }
                 app.set_loading(view.loading && view.id.is_empty() == false);
                 // A new chat counts as a conversation from the moment its first message is sent.
                 app.set_has_session(!view.id.is_empty() || view.loading || view.running);
@@ -418,17 +373,38 @@ impl Ui {
                 }
             }
             Update::Items(items) => {
-                self.rebuild_rows(&items);
+                self.cache.clear();
+                self.expanded.clear();
+                self.revs = items.iter().map(|_| 0).collect();
+                for r in self.revs.iter_mut() {
+                    self.next_rev += 1;
+                    *r = self.next_rev;
+                }
+                self.items = items;
+                self.render();
                 self.follow(true);
             }
             Update::ItemAppended(item) => {
                 // The person's own message always comes into view; anything else only follows.
                 let own = item.kind == ItemKind::User;
-                self.append_item(&item);
+                let rev = self.rev();
+                self.items.push(item);
+                self.revs.push(rev);
+                self.render();
                 self.follow(own);
             }
             Update::ItemUpdated(index, item) => {
-                self.update_item(index, &item);
+                let rev = self.rev();
+                if index < self.items.len() {
+                    self.items[index] = item;
+                    self.revs[index] = rev;
+                } else if index == self.items.len() {
+                    self.items.push(item);
+                    self.revs.push(rev);
+                } else {
+                    return;
+                }
+                self.render();
                 self.follow(false);
             }
             Update::Prompt(prompt) => {
@@ -466,45 +442,6 @@ impl Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn item(kind: ItemKind, text: &str) -> Item {
-        let mut t = hermes_core::model::Transcript::new();
-        match kind {
-            ItemKind::User => {
-                t.push_user(text);
-            }
-            ItemKind::Assistant => {
-                t.apply_event("message.delta", &serde_json::json!({ "text": text }));
-            }
-            _ => {
-                t.push_notice(text);
-            }
-        }
-        t.items.remove(0)
-    }
-
-    #[test]
-    fn a_reply_becomes_one_row_per_block() {
-        let reply = item(ItemKind::Assistant, "Intro\n\n## Steps\n\n1. one\n2. two\n\n```sh\nls\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |");
-        let rows = rows_for(&reply, false);
-        let kinds: Vec<i32> = rows.iter().map(|r| r.kind).collect();
-        assert_eq!(kinds, vec![1, 2, 4, 4, 3, 11]);
-        let gaps: Vec<i32> = rows.iter().map(|r| r.gap).collect();
-        assert_eq!(gaps, vec![20, 18, 12, 6, 12, 12]);
-        assert_eq!(rows[1].text, "Steps");
-        assert_eq!(rows[2].aux, "1.");
-        assert_eq!(rows[4].aux, "sh");
-        assert!(rows[5].text.contains("─"));
-        // Only the last row of a streaming reply is marked as still being written.
-        assert!(rows[5].busy && !rows[0].busy);
-    }
-
-    #[test]
-    fn the_first_item_has_no_space_above() {
-        assert_eq!(rows_for(&item(ItemKind::User, "hi"), true)[0].gap, 0);
-        assert_eq!(rows_for(&item(ItemKind::User, "hi"), false)[0].gap, 30);
-        assert_eq!(rows_for(&item(ItemKind::Notice, "note"), false)[0].kind, 9);
-    }
 
     #[test]
     fn approval_choices_are_labelled() {

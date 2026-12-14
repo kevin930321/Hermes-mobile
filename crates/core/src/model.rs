@@ -36,6 +36,8 @@ pub struct Item {
     pub streaming: bool,
     pub tool_id: String,
     pub duration: Option<f64>,
+    /// When the item began (Unix seconds): the stored row's time, or when the event arrived.
+    pub timestamp: f64,
 }
 
 impl Item {
@@ -50,6 +52,7 @@ impl Item {
             streaming: false,
             tool_id: String::new(),
             duration: None,
+            timestamp: crate::util::now_secs(),
         }
     }
 }
@@ -228,14 +231,26 @@ impl Transcript {
         self.clear();
         self.omitted = rows.len().saturating_sub(HISTORY_WINDOW);
         for row in &rows[self.omitted..] {
+            let first_new = self.items.len();
+            self.load_row(row);
+            if let Some(ts) = row.get("timestamp").and_then(Value::as_f64).filter(|t| *t > 0.0) {
+                for item in &mut self.items[first_new..] {
+                    item.timestamp = ts;
+                }
+            }
+        }
+    }
+
+    fn load_row(&mut self, row: &Value) {
+        {
             let role = s(row, "role");
             let display_kind = s(row, "display_kind");
             if display_kind == "hidden" {
-                continue;
+                return;
             }
             if s(row, "row_kind") == "compaction" || display_kind == "compaction" {
                 self.push(ItemKind::Notice, "Earlier messages were compacted");
-                continue;
+                return;
             }
             let text = row_text(row);
             match role {

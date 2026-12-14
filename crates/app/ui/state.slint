@@ -9,9 +9,22 @@ export struct SessionEntry {
     running: bool,
 }
 
+// One cell of a table. `weight` is the column's natural width in px at 100% text size; the
+// interface shares the row's width out in proportion. align: 0 left · 1 center · 2 right
+export struct TableCell {
+    text: styled-text,
+    weight: float,
+    align: int,
+}
+
+export struct TableLine {
+    cells: [TableCell],
+    header: bool,
+}
+
 // One transcript row. A reply is cut into several (one per Markdown block).
 //  kind: 0 user bubble · 1 paragraph · 2 heading · 3 code · 4 list item · 5 quote · 6 rule
-//        7 tool call · 8 thinking · 9 notice · 10 error · 11 table
+//        7 tool call · 8 thinking · 9 notice · 10 error · 11 table · 12 a turn's work, folded
 export struct Row {
     kind: int,
     // Plain text: the user's message, a heading, code, a tool's title, a notice.
@@ -28,6 +41,14 @@ export struct Row {
     gap: int,
     // Still being written by the live turn.
     busy: bool,
+    // What toggling this row opens or closes (tool, thinking, work group); empty when it cannot.
+    key: string,
+    open: bool,
+    // Inside an opened work group.
+    nested: bool,
+    table: [TableLine],
+    // The table's natural width in px at 100% text size (the sum of its column weights).
+    table-width: float,
 }
 
 export struct ModelEntry {
@@ -98,6 +119,8 @@ export global App {
     in property <bool> has-session: false;
     in property <int> omitted: 0;
     in property <[Row]> rows;
+    // The last row is the live turn's folded work: it already says what is running.
+    in property <bool> live-group: false;
     in property <[ModelEntry]> models;
     in-out property <string> draft;
     in-out property <string> query;
@@ -146,4 +169,5 @@ export global App {
     callback set-chat-scale(float);
     callback set-zh(bool);
     callback open-link(string);
+    callback toggle(string);
 }

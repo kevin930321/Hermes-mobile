@@ -1,0 +1,501 @@
+//! Transcript items → interface rows.
+//!
+//! A reply is cut into one row per Markdown block. A turn's work (its reasoning, its tool calls
+//! and the commentary written between them) is folded behind one header row, "Worked for 12s ·
+//! 4 tools", closed until the person opens it; while the turn runs the header names the live step.
+//! Which rows are open lives here, in data, so live updates and scrolling never lose it.
+
+use crate::{Row, TableCell, TableLine};
+use hermes_core::markdown::{parse_blocks, sanitize_inline, strip_inline, Align, Block};
+use hermes_core::{Item, ItemKind, ToolStatus};
+use slint::{ModelRc, StyledText, VecModel};
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
+
+/// Lines of a tool's output shown when it is opened; the gateway keeps the rest.
+const TOOL_LINES: usize = 40;
+
+pub fn rich(text: &str) -> StyledText {
+    StyledText::from_markdown(&sanitize_inline(text)).unwrap_or_else(|_| StyledText::from_plain_text(text))
+}
+
+fn row(kind: i32, gap: i32) -> Row {
+    Row { kind, gap, ..Default::default() }
+}
+
+/// Seconds as the desktop app writes a duration: `12s`, `3m 5s`, `1h 2m`.
+pub fn elapsed(seconds: f64) -> String {
+    let s = seconds.max(0.0).round() as u64;
+    if s < 60 {
+        format!("{s}s")
+    } else if s < 3600 {
+        format!("{}m {}s", s / 60, s % 60)
+    } else {
+        format!("{}h {}m", s / 3600, (s % 3600) / 60)
+    }
+}
+
+/// Roughly how wide `text` sets in the interface font at `size` px: enough to share a table's
+/// width out between its columns, not to place glyphs.
+pub fn text_width(text: &str, size: f32) -> f32 {
+    text.chars()
+        .map(|c| {
+            let em = match c {
+                ' ' => 0.28,
+                'i' | 'l' | 'j' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' => 0.3,
+                'm' | 'w' | 'M' | 'W' => 0.85,
+                'A'..='Z' => 0.66,
+                'a'..='z' | '0'..='9' => 0.55,
+                c if (c as u32) >= 0x1100 => 1.0,
+                _ => 0.5,
+            };
+            em * size
+        })
+        .sum()
+}
+
+/// Narrowest and widest a column is drawn at its natural size, in px; wider text wraps.
+const COLUMN_MIN: f32 = 64.0;
+const COLUMN_MAX: f32 = 280.0;
+/// The cell's horizontal padding (10px each side).
+const CELL_PADDING: f32 = 20.0;
+
+pub fn table(rows: &[Vec<String>], align: &[Align]) -> (Vec<TableLine>, f32) {
+    let cols = align.len().max(rows.first().map(Vec::len).unwrap_or(0));
+    let mut weights = vec![COLUMN_MIN; cols];
+    for (r, cells) in rows.iter().enumerate() {
+        let size = if r == 0 { 12.5 * 1.06 } else { 13.5 };
+        for (c, cell) in cells.iter().enumerate().take(cols) {
+            let natural = text_width(&strip_inline(cell), size) + CELL_PADDING + 2.0;
+            weights[c] = weights[c].max(natural.min(COLUMN_MAX));
+        }
+    }
+    let lines = rows
+        .iter()
+        .enumerate()
+        .map(|(r, cells)| {
+            let cells: Vec<TableCell> = (0..cols)
+                .map(|c| {
+                    let text = cells.get(c).map(|t| t.trim()).unwrap_or("");
+                    TableCell {
+                        text: if r == 0 && !text.is_empty() { rich(&format!("**{}**", strip_inline(text))) } else { rich(text) },
+                        weight: weights[c],
+                        align: match align.get(c).copied().unwrap_or_default() {
+                            Align::Left => 0,
+                            Align::Center => 1,
+                            Align::Right => 2,
+                        },
+                    }
+                })
+                .collect();
+            TableLine { cells: ModelRc::new(VecModel::from(cells)), header: r == 0 }
+        })
+        .collect();
+    (lines, weights.iter().sum())
+}
+
+fn tool_output(text: &str) -> String {
+    let mut lines = text.lines();
+    let shown: Vec<&str> = lines.by_ref().take(TOOL_LINES).collect();
+    let more = lines.count();
+    let mut out = shown.join("\n");
+    if more > 0 {
+        out.push_str(&format!("\n… {more} more lines"));
+    }
+    out
+}
+
+/// How one item is shown.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Shape {
+    /// The very first row of the conversation: no space above it.
+    pub first: bool,
+    pub open: bool,
+    pub nested: bool,
+    pub zh: bool,
+}
+
+pub fn item_key(item: &Item) -> String {
+    format!("i:{}", item.id)
+}
+
+/// The rows one transcript item renders as.
+pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
+    let lead = |gap: i32, nested_gap: i32| {
+        if shape.first {
+            0
+        } else if shape.nested {
+            nested_gap
+        } else {
+            gap
+        }
+    };
+    let mut rows = match item.kind {
+        // 30px between turns (`--portal-conversation-turn-gap`).
+        ItemKind::User => vec![Row { text: item.text.as_str().into(), ..row(0, lead(30, 30)) }],
+        ItemKind::Assistant => {
+            let mut rows = Vec::new();
+            let mut previous_list = false;
+            for block in parse_blocks(&item.text) {
+                // 20px under the prompt (`--turn-block-gap`), 12px between blocks.
+                let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
+                let is_list = matches!(block, Block::ListItem { .. });
+                let r = match block {
+                    Block::Paragraph(text) => Row { rich: rich(&text), ..row(1, gap) },
+                    Block::Heading { level, text } => {
+                        Row { text: strip_inline(&text).into(), level: level as i32, ..row(2, if rows.is_empty() { gap } else { 18 }) }
+                    }
+                    Block::Code { lang, text } => Row { text: text.into(), aux: lang.into(), ..row(3, gap) },
+                    Block::ListItem { marker, depth, text } => {
+                        Row { rich: rich(&text), aux: marker.into(), level: depth as i32, ..row(4, if previous_list { 6 } else { gap }) }
+                    }
+                    Block::Quote(text) => Row { rich: rich(&text), ..row(5, gap) },
+                    Block::Rule => row(6, gap + 4),
+                    Block::Table { rows: cells, align } => {
+                        let (lines, width) = table(&cells, &align);
+                        Row { table: ModelRc::new(VecModel::from(lines)), table_width: width, ..row(11, gap) }
+                    }
+                };
+                previous_list = is_list;
+                rows.push(r);
+            }
+            if let Some(last) = rows.last_mut() {
+                last.busy = item.streaming;
+            }
+            rows
+        }
+        ItemKind::Thinking => {
+            let label = match (item.streaming, shape.zh) {
+                (true, false) => "Thinking",
+                (true, true) => "思考中",
+                (false, false) => "Thought",
+                (false, true) => "已思考",
+            };
+            vec![Row {
+                text: item.text.trim().into(),
+                aux: label.into(),
+                busy: item.streaming,
+                key: item_key(item).into(),
+                open: shape.open,
+                ..row(8, lead(14, 4))
+            }]
+        }
+        ItemKind::Tool => {
+            let mut detail = item.detail.clone();
+            if let Some(seconds) = item.duration.filter(|s| *s >= 1.0) {
+                let took = elapsed(seconds);
+                detail = if detail.is_empty() { took } else { format!("{detail} · {took}") };
+            }
+            vec![Row {
+                text: item.title.as_str().into(),
+                aux: detail.into(),
+                extra: tool_output(&item.text).into(),
+                level: match item.status {
+                    ToolStatus::Running => 0,
+                    ToolStatus::Done => 1,
+                    ToolStatus::Failed => 2,
+                },
+                busy: item.streaming,
+                key: item_key(item).into(),
+                open: shape.open,
+                ..row(7, lead(8, 4))
+            }]
+        }
+        ItemKind::Notice => vec![Row { text: item.text.as_str().into(), ..row(9, lead(18, 8)) }],
+        ItemKind::Error => vec![Row { text: item.text.as_str().into(), ..row(10, lead(14, 8)) }],
+    };
+    for r in rows.iter_mut() {
+        r.nested = shape.nested;
+    }
+    rows
+}
+
+/// What the transcript knows beyond its items.
+pub struct Context<'a> {
+    pub expanded: &'a HashSet<String>,
+    /// The open conversation has a turn running.
+    pub running: bool,
+    /// The running turn's status line ("Preparing read file…").
+    pub status: &'a str,
+    pub zh: bool,
+}
+
+/// Rows with a stamp each: two rows with the same stamp are the same, so only rows whose stamp
+/// changed need to be given to the interface again.
+pub struct Rendered {
+    pub rows: Vec<Row>,
+    pub stamps: Vec<u64>,
+    /// The last turn is running and its work is folded behind a live header.
+    pub live_group: bool,
+}
+
+fn stamp(parts: impl Hash) -> u64 {
+    let mut h = DefaultHasher::new();
+    parts.hash(&mut h);
+    h.finish()
+}
+
+/// Rows already built for an item, by item id: rebuilt only when the item or its shape changes.
+#[derive(Default)]
+pub struct Cache {
+    entries: HashMap<u64, (u64, Shape, Vec<Row>)>,
+}
+
+impl Cache {
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    fn rows(&mut self, item: &Item, rev: u64, shape: Shape) -> &[Row] {
+        let fresh = matches!(self.entries.get(&item.id), Some((r, s, _)) if *r == rev && *s == shape);
+        if !fresh {
+            self.entries.insert(item.id, (rev, shape, rows_for(item, shape)));
+        }
+        &self.entries[&item.id].2
+    }
+
+    /// Forget items that are no longer in the transcript.
+    pub fn retain(&mut self, items: &[Item]) {
+        let ids: HashSet<u64> = items.iter().map(|i| i.id).collect();
+        self.entries.retain(|id, _| ids.contains(id));
+    }
+}
+
+fn is_work(kind: ItemKind) -> bool {
+    matches!(kind, ItemKind::Thinking | ItemKind::Tool)
+}
+
+/// Lay the transcript out. `revs[i]` changes whenever `items[i]` does.
+pub fn render(items: &[Item], revs: &[u64], ctx: &Context, cache: &mut Cache) -> Rendered {
+    let mut out = Rendered { rows: Vec::new(), stamps: Vec::new(), live_group: false };
+    let n = items.len();
+    let push_item = |out: &mut Rendered, cache: &mut Cache, k: usize, nested: bool| {
+        let item = &items[k];
+        let open = ctx.expanded.contains(&item_key(item));
+        let shape = Shape { first: k == 0 && !nested, open, nested, zh: ctx.zh };
+        for (b, r) in cache.rows(item, revs[k], shape).iter().enumerate() {
+            out.stamps.push(stamp((item.id, revs[k], shape, b)));
+            out.rows.push(r.clone());
+        }
+    };
+
+    let mut start = 0;
+    while start < n {
+        // A turn: a prompt and everything until the next one.
+        let mut end = start + 1;
+        while end < n && items[end].kind != ItemKind::User {
+            end += 1;
+        }
+        let last_work = (start..end).rev().find(|&k| is_work(items[k].kind));
+        let Some(hi) = last_work else {
+            for k in start..end {
+                push_item(&mut out, cache, k, false);
+            }
+            start = end;
+            continue;
+        };
+        // The work starts at the first step, or at commentary written before a later step.
+        let lo = (start..=hi).find(|&k| is_work(items[k].kind) || items[k].kind == ItemKind::Assistant).unwrap_or(hi);
+        for k in start..lo {
+            push_item(&mut out, cache, k, false);
+        }
+
+        let key = format!("g:{}", items[lo].id);
+        let open = ctx.expanded.contains(&key);
+        let answered = (hi + 1..end).any(|k| items[k].kind == ItemKind::Assistant);
+        let live = ctx.running && end == n && !answered;
+        let tools = (lo..=hi).filter(|&k| items[k].kind == ItemKind::Tool).count();
+        let failed = (lo..=hi).any(|k| items[k].kind == ItemKind::Error || (items[k].kind == ItemKind::Tool && items[k].status == ToolStatus::Failed));
+
+        let (label, detail) = if live {
+            let step = &items[hi];
+            let current = if !ctx.status.is_empty() {
+                ctx.status.to_string()
+            } else if step.kind == ItemKind::Tool {
+                if step.detail.is_empty() {
+                    step.title.clone()
+                } else {
+                    format!("{} {}", step.title, step.detail)
+                }
+            } else if ctx.zh {
+                "思考中".to_string()
+            } else {
+                "Thinking".to_string()
+            };
+            ((if ctx.zh { "工作中" } else { "Working" }).to_string(), current)
+        } else {
+            let began = if items[start].kind == ItemKind::User { items[start].timestamp } else { items[lo].timestamp };
+            let ended = if hi + 1 < end {
+                items[hi + 1].timestamp
+            } else {
+                (lo..=hi).map(|k| items[k].timestamp + items[k].duration.unwrap_or(0.0)).fold(0.0, f64::max)
+            };
+            let took = ended - began;
+            let label = match (took >= 1.0, ctx.zh) {
+                (true, false) => format!("Worked for {}", elapsed(took)),
+                (true, true) => format!("工作了 {}", elapsed(took)),
+                (false, false) => "Worked".to_string(),
+                (false, true) => "已工作".to_string(),
+            };
+            (label, String::new())
+        };
+        let count = match (tools, ctx.zh) {
+            (0, _) => String::new(),
+            (1, false) => "1 tool".to_string(),
+            (t, false) => format!("{t} tools"),
+            (t, true) => format!("{t} 個工具"),
+        };
+        let header = Row {
+            text: label.as_str().into(),
+            aux: detail.as_str().into(),
+            extra: count.as_str().into(),
+            level: if live {
+                0
+            } else if failed {
+                2
+            } else {
+                1
+            },
+            key: key.as_str().into(),
+            open,
+            ..row(
+                12,
+                if lo == 0 {
+                    0
+                } else if lo == start {
+                    14
+                } else {
+                    16
+                },
+            )
+        };
+        out.stamps.push(stamp((&key, &label, &detail, &count, header.level, open, header.gap)));
+        out.rows.push(header);
+        out.live_group |= live;
+        if open {
+            for k in lo..=hi {
+                push_item(&mut out, cache, k, true);
+            }
+        }
+        for k in hi + 1..end {
+            push_item(&mut out, cache, k, false);
+        }
+        start = end;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hermes_core::model::Transcript;
+    use serde_json::json;
+
+    fn turn_with_tools(t: &mut Transcript, done: bool) {
+        t.push_user("list files");
+        t.apply_event("message.start", &json!({}));
+        t.apply_event("reasoning.delta", &json!({"text": "need ls"}));
+        t.apply_event("message.delta", &json!({"text": "Let me look."}));
+        t.apply_event("tool.start", &json!({"tool_id": "t1", "name": "run_command", "context": "ls"}));
+        t.apply_event("tool.complete", &json!({"tool_id": "t1", "name": "run_command", "result_text": "a.txt"}));
+        if done {
+            t.apply_event("message.delta", &json!({"text": "One file.\n\n| a | b |\n|---|--:|\n| 1 | 2 |"}));
+            t.apply_event("message.complete", &json!({"status": "complete"}));
+        }
+    }
+
+    fn draw(t: &Transcript, expanded: &HashSet<String>, running: bool) -> Rendered {
+        let revs: Vec<u64> = t.items.iter().map(|_| 1).collect();
+        render(&t.items, &revs, &Context { expanded, running, status: "", zh: false }, &mut Cache::default())
+    }
+
+    #[test]
+    fn a_turns_work_is_folded_behind_one_header() {
+        let mut t = Transcript::new();
+        turn_with_tools(&mut t, true);
+        let closed = draw(&t, &HashSet::new(), false);
+        let kinds: Vec<i32> = closed.rows.iter().map(|r| r.kind).collect();
+        // prompt · folded work · the answer's paragraph and table
+        assert_eq!(kinds, vec![0, 12, 1, 11]);
+        assert_eq!(closed.rows[1].extra, "1 tool");
+        assert_eq!(closed.rows[1].level, 1);
+        assert!(!closed.rows[1].open);
+        assert!(!closed.live_group);
+
+        let key = closed.rows[1].key.to_string();
+        let open = draw(&t, &HashSet::from([key]), false);
+        let kinds: Vec<(i32, bool)> = open.rows.iter().map(|r| (r.kind, r.nested)).collect();
+        // thinking, the commentary and the tool call appear inside the group
+        assert_eq!(kinds, vec![(0, false), (12, false), (8, true), (1, true), (7, true), (1, false), (11, false)]);
+        assert_eq!(open.rows[2].aux, "Thought");
+    }
+
+    #[test]
+    fn a_running_turn_names_its_live_step() {
+        let mut t = Transcript::new();
+        turn_with_tools(&mut t, false);
+        t.apply_event("tool.start", &json!({"tool_id": "t2", "name": "read_file", "context": "README.md"}));
+        let live = draw(&t, &HashSet::new(), true);
+        let header = &live.rows[1];
+        assert_eq!((header.kind, header.level), (12, 0));
+        assert_eq!(header.text, "Working");
+        assert_eq!(header.aux, "read file README.md");
+        assert!(live.live_group);
+        assert_eq!(live.rows.len(), 2);
+    }
+
+    #[test]
+    fn plain_replies_are_not_grouped() {
+        let mut t = Transcript::new();
+        t.push_user("hi");
+        t.apply_event("message.delta", &json!({"text": "Hello"}));
+        let r = draw(&t, &HashSet::new(), false);
+        assert_eq!(r.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), vec![0, 1]);
+        assert_eq!(r.rows[0].gap, 0);
+    }
+
+    #[test]
+    fn stamps_change_only_where_rows_change() {
+        let mut t = Transcript::new();
+        turn_with_tools(&mut t, true);
+        let a = draw(&t, &HashSet::new(), false);
+        let b = draw(&t, &HashSet::new(), false);
+        assert_eq!(a.stamps, b.stamps);
+        let mut revs: Vec<u64> = t.items.iter().map(|_| 1).collect();
+        *revs.last_mut().unwrap() = 2;
+        let c = render(&t.items, &revs, &Context { expanded: &HashSet::new(), running: false, status: "", zh: false }, &mut Cache::default());
+        assert_eq!(a.stamps[..2], c.stamps[..2]);
+        assert_ne!(a.stamps[2..], c.stamps[2..]);
+    }
+
+    #[test]
+    fn tables_share_width_by_content() {
+        let rows = vec![vec!["Area".to_string(), "Status".to_string()], vec!["Rail".to_string(), "A much longer status line that will wrap".to_string()]];
+        let (lines, width) = table(&rows, &[Align::Left, Align::Right]);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].header && !lines[1].header);
+        use slint::Model;
+        let first = lines[0].cells.row_data(0).unwrap();
+        let second = lines[0].cells.row_data(1).unwrap();
+        assert_eq!(first.weight, COLUMN_MIN);
+        assert!(second.weight > first.weight && second.weight <= COLUMN_MAX);
+        assert_eq!(second.align, 2);
+        assert!((width - (first.weight + second.weight)).abs() < 0.01);
+    }
+
+    #[test]
+    fn durations_read_like_the_desktop() {
+        assert_eq!(elapsed(4.4), "4s");
+        assert_eq!(elapsed(185.0), "3m 5s");
+        assert_eq!(elapsed(3720.0), "1h 2m");
+    }
+
+    #[test]
+    fn long_tool_output_is_cut() {
+        let text: Vec<String> = (0..50).map(|n| format!("line {n}")).collect();
+        let out = tool_output(&text.join("\n"));
+        assert!(out.ends_with("… 10 more lines"));
+        assert_eq!(out.lines().count(), 41);
+    }
+}

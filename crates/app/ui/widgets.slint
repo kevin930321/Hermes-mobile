@@ -2,7 +2,7 @@
 // 6 chat surface · 8 floating · 9 panel), states derived from ink steps, one brand gesture.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry } from "state.slint";
+import { App, Row, SessionEntry, TableLine } from "state.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.text;
@@ -193,7 +193,6 @@ export component SessionRow inherits Rectangle {
 component CodeBox inherits Rectangle {
     in property <string> lang;
     in property <string> code;
-    in property <bool> wrap: true;
     border-radius: 6px;
     border-width: 1px;
     border-color: Theme.ink-10;
@@ -209,54 +208,52 @@ component CodeBox inherits Rectangle {
             font-size: 11px;
             horizontal-alignment: left;
         }
-        if root.wrap: Text {
+        Text {
             text: root.code;
             font-family: Theme.mono;
             font-size: 12.5px * Theme.chat-scale;
             color: Theme.text;
             wrap: word-wrap;
         }
-        // Tables keep their columns: they scroll sideways instead of wrapping.
-        if !root.wrap: Flickable {
-            height: table.preferred-height;
-            content-width: max(self.width, table.preferred-width);
-            content-height: table.preferred-height;
-            table := Text {
-                x: 0px;
-                y: 0px;
-                text: root.code;
-                font-family: Theme.mono;
-                font-size: 12.5px * Theme.chat-scale;
-                color: Theme.text;
-                wrap: no-wrap;
-            }
-        }
     }
 }
 
-// A disclosure row in the transcript: a tool call or the model's reasoning.
+// A spinner: the loader glyph turning once a second, only while it is shown.
+component Spinner inherits Icon {
+    source: @image-url("../assets/icons/loader-circle.svg");
+    transform-rotation: (animation-tick() / 1ms) * 0.36deg;
+}
+
+// A disclosure row in the transcript: a tool call or the model's reasoning. Whether it is open
+// lives with the data (`Row.open`), so scrolling and live updates never lose it.
 component Disclosure inherits Rectangle {
     in property <image> icon;
     in property <string> title;
     in property <string> detail;
     in property <string> body;
+    in property <bool> open;
+    in property <bool> prose: false;
     // 0 running · 1 done · 2 failed
     in property <int> status: 1;
-    property <bool> open: false;
+    callback toggled();
     VerticalLayout {
         spacing: 6px;
-        header := Rectangle {
-            height: 30px;
+        Rectangle {
+            height: 32px;
             border-radius: 3px;
             background: header-touch.pressed ? Theme.ink-5 : transparent;
             HorizontalLayout {
                 spacing: 8px;
                 VerticalLayout {
                     alignment: center;
-                    Icon {
+                    if root.status == 0: Spinner {
+                        size: 14px;
+                        tint: Theme.brand-ink;
+                    }
+                    if root.status != 0: Icon {
                         source: root.icon;
                         size: 14px;
-                        tint: root.status == 2 ? Theme.danger-ink : root.status == 0 ? Theme.brand-ink : Theme.text-4;
+                        tint: root.status == 2 ? Theme.danger-ink : Theme.text-4;
                     }
                 }
                 Text {
@@ -286,15 +283,137 @@ component Disclosure inherits Rectangle {
                 }
             }
             header-touch := TouchArea {
+                enabled: root.body != "";
                 clicked => {
-                    if (root.body != "") {
-                        root.open = !root.open;
-                    }
+                    root.toggled();
                 }
             }
         }
-        if root.open && root.body != "": CodeBox {
+        if root.open && root.body != "" && root.prose: HorizontalLayout {
+            padding-left: 22px;
+            padding-bottom: 4px;
+            Text {
+                text: root.body;
+                color: Theme.text-3;
+                font-size: 13px * Theme.chat-scale;
+                wrap: word-wrap;
+            }
+        }
+        if root.open && root.body != "" && !root.prose: CodeBox {
             code: root.body;
+        }
+    }
+}
+
+// A turn's work folded into one line: "Worked for 12s · 4 tools", or the live step while it runs.
+component WorkGroup inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <string> count;
+    in property <bool> open;
+    // 0 running · 1 done · 2 something failed
+    in property <int> status: 1;
+    callback toggled();
+    height: 36px;
+    border-radius: 6px;
+    background: touch.pressed ? Theme.ink-7 : root.open ? Theme.ink-4 : Theme.ink-2;
+    border-width: 1px;
+    border-color: Theme.ink-10;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            if root.status == 0: Spinner {
+                size: 14px;
+                tint: Theme.brand-ink;
+            }
+            if root.status != 0: Icon {
+                source: root.status == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/circle-check.svg");
+                size: 14px;
+                tint: root.status == 2 ? Theme.danger-ink : Theme.text-4;
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 13px * Theme.chat-scale;
+            color: Theme.text-2;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.detail;
+            font-family: Theme.mono;
+            font-size: 11.5px * Theme.chat-scale;
+            color: Theme.text-4;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Caption {
+            text: root.count;
+            font-size: 11px;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.open ? @image-url("../assets/icons/chevron-down.svg") : @image-url("../assets/icons/chevron-right.svg");
+                size: 14px;
+                tint: Theme.text-4;
+            }
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+// A Markdown table as a grid: a tinted header, hairlines between rows, columns sized to their
+// content and shared out across the width; wider than the screen, it scrolls sideways.
+component TableGrid inherits Rectangle {
+    in property <[TableLine]> lines;
+    in property <float> natural;
+    property <length> grid-width: max(self.width, root.natural * 1px * Theme.chat-scale);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.ink-10;
+    clip: true;
+    height: flick.height;
+    flick := Flickable {
+        height: grid.preferred-height;
+        content-width: root.grid-width;
+        interactive: root.grid-width > self.width + 1px;
+        grid := VerticalLayout {
+            width: root.grid-width;
+            for tl[index] in root.lines: Rectangle {
+                background: tl.header ? Theme.ink-4 : transparent;
+                HorizontalLayout {
+                    for cell in tl.cells: HorizontalLayout {
+                        width: root.natural > 0 ? cell.weight / root.natural * root.grid-width : 0px;
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        padding-top: tl.header ? 8px : 7px;
+                        padding-bottom: tl.header ? 8px : 7px;
+                        StyledText {
+                            text: cell.text;
+                            default-color: tl.header ? Theme.text-2 : Theme.text;
+                            default-font-size: (tl.header ? 12.5px : 13.5px) * Theme.chat-scale;
+                            link-color: Theme.brand-ink;
+                            horizontal-alignment: cell.align == 1 ? TextHorizontalAlignment.center : cell.align == 2 ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                            link-clicked(url) => {
+                                App.open-link(url);
+                            }
+                        }
+                    }
+                }
+                if index + 1 < root.lines.length: Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: tl.header ? Theme.ink-14 : Theme.ink-10;
+                }
+            }
         }
     }
 }
@@ -304,7 +423,7 @@ export component TranscriptRow inherits Rectangle {
     in property <Row> line;
     VerticalLayout {
         padding-top: root.line.gap * 1px;
-        padding-left: Theme.inset;
+        padding-left: Theme.inset + (root.line.nested ? 22px : 0px);
         padding-right: Theme.inset;
 
         // The person's message: the conversation fill, 6px, hugging its text on the trailing side.
@@ -330,7 +449,7 @@ export component TranscriptRow inherits Rectangle {
 
         if root.line.kind == 1: StyledText {
             text: root.line.rich;
-            default-color: Theme.text;
+            default-color: root.line.nested ? Theme.text-2 : Theme.text;
             default-font-size: Theme.chat-size;
             link-color: Theme.brand-ink;
             link-clicked(url) => {
@@ -365,7 +484,7 @@ export component TranscriptRow inherits Rectangle {
             StyledText {
                 horizontal-stretch: 1;
                 text: root.line.rich;
-                default-color: Theme.text;
+                default-color: root.line.nested ? Theme.text-2 : Theme.text;
                 default-font-size: Theme.chat-size;
                 link-color: Theme.brand-ink;
                 link-clicked(url) => {
@@ -398,19 +517,28 @@ export component TranscriptRow inherits Rectangle {
         }
 
         if root.line.kind == 7: Disclosure {
-            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : root.line.level == 0 ? @image-url("../assets/icons/loader-circle.svg") : @image-url("../assets/icons/wrench.svg");
+            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : @image-url("../assets/icons/wrench.svg");
             title: root.line.text;
             detail: root.line.aux;
             body: root.line.extra;
             status: root.line.level;
+            open: root.line.open;
+            toggled => {
+                App.toggle(root.line.key);
+            }
         }
 
         if root.line.kind == 8: Disclosure {
             icon: @image-url("../assets/icons/brain.svg");
-            title: Tr.thinking;
+            title: root.line.aux;
             detail: "";
             body: root.line.text;
             status: root.line.busy ? 0 : 1;
+            open: root.line.open;
+            prose: true;
+            toggled => {
+                App.toggle(root.line.key);
+            }
         }
 
         if root.line.kind == 9: HorizontalLayout {
@@ -463,9 +591,29 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.line.kind == 11: CodeBox {
-            code: root.line.text;
-            wrap: false;
+        if root.line.kind == 11: TableGrid {
+            lines: root.line.table;
+            natural: root.line.table-width;
         }
+
+        if root.line.kind == 12: WorkGroup {
+            label: root.line.text;
+            detail: root.line.aux;
+            count: root.line.extra;
+            status: root.line.level;
+            open: root.line.open;
+            toggled => {
+                App.toggle(root.line.key);
+            }
+        }
+    }
+
+    // Inside an opened group: a rule down the left edge ties the steps to their header.
+    if root.line.nested: Rectangle {
+        x: Theme.inset + 7px;
+        y: 0px;
+        width: 1px;
+        height: root.height;
+        background: Theme.ink-10;
     }
 }

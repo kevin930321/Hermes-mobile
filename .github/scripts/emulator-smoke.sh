@@ -32,6 +32,7 @@ launch() { # <scene or empty> <name> <seconds>
 
 launch ""             01-live-start   20
 launch conversation   02-conversation 12
+launch work          03-work         10
 launch drawer         03-drawer       10
 launch new            04-new-chat     10
 launch signin         05-sign-in      10

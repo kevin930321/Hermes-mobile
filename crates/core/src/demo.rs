@@ -56,7 +56,7 @@ pub fn models() -> Update {
 
 const REPLY: &str = "Here are the three milestones for the Q4 desktop workspace launch:\n\n1. **Unified navigation & splits** – Consolidate destinations into the global rail with right-click split panes and keyboard shortcuts (`⌘K`, `⌘B`, `⌘⇧S`).\n2. **Per-agent workspace & projects** – Sync sidebar projects with `projects.db` so folder-backed chats automatically inherit Git, file tools, and agent settings.\n3. **Classic recovery & parity** – Keep one-toggle recovery to Classic under **Settings → Appearance → Advanced** with zero data migration risk.";
 
-const FOLLOW_UP: &str = "The launch checklist lives in the repo:\n\n```bash\ncat docs/launch/q4-checklist.md | head -20\n```\n\n## Risks\n\n- Migration of pinned chats\n- 中文輸入法在 composer 的相容性\n\n| Area | Owner | Status |\n|---|---|---|\n| Rail | Mika | Done |\n| Splits | Jo | In review |";
+const FOLLOW_UP: &str = "The launch checklist lives in the repo:\n\n```bash\ncat docs/launch/q4-checklist.md | head -20\n```\n\n## Risks\n\n- Migration of pinned chats\n- 中文輸入法在 composer 的相容性\n\n| Area | Owner | Status | Done |\n|:---|:---|:---|---:|\n| Global rail | Mika | **Shipped** | 100% |\n| Split panes | Jo | In review | 80% |\n| `projects.db` sync | 小林 | Blocked on the migration script | 35% |";
 
 /// The conversation screen: a finished turn, a tool call, and a second reply with rich blocks.
 pub fn conversation(running: bool) -> Vec<Update> {
@@ -78,6 +78,11 @@ pub fn conversation(running: bool) -> Vec<Update> {
         t.apply_event("tool.start", &json!({"tool_id": "t2", "name": "run_command", "context": "git log --oneline -5"}));
     } else {
         t.apply_event("message.complete", &json!({"status": "complete"}));
+    }
+    // Spread the turn over time the way a live one is, so the folded work reads "Worked for 21s".
+    let base = now_secs() - 60.0;
+    for (i, item) in t.items.iter_mut().enumerate() {
+        item.timestamp = base + i as f64 * 7.0;
     }
     vec![
         Update::Phase(Phase::Online),

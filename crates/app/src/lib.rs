@@ -9,6 +9,7 @@ mod bridge;
 mod platform;
 #[cfg(not(target_os = "android"))]
 pub mod shots;
+mod transcript;
 
 use bridge::Ui;
 use hermes_core::auth::{Probe, Provider};
@@ -201,6 +202,7 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
             send(Command::SetLanguage(if zh { "zh-TW" } else { "en" }.to_string()));
         }
     });
+    app.on_toggle(|key| with_ui(|ui| ui.toggle(&key)));
     app.on_open_link(|url| {
         // Only web links leave the app; anything else in a reply stays text.
         if url.starts_with("https://") || url.starts_with("http://") {
@@ -252,6 +254,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
             app.set_overlay(2);
         }
         "settings" => app.set_overlay(5),
+        "work" => with_ui(|ui| ui.open_first_group()),
         "light" => window.global::<Theme>().set_dark(false),
         "zh" => {
             window.global::<Tr>().set_zh(true);

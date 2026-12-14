@@ -26,7 +26,29 @@ pub enum Block {
     Quote(String),
     Rule,
     /// Rows of cells; the first row is the header.
-    Table(Vec<Vec<String>>),
+    Table {
+        rows: Vec<Vec<String>>,
+        align: Vec<Align>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Align {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+fn column_alignments(separator: &str) -> Vec<Align> {
+    table_cells(separator)
+        .iter()
+        .map(|c| match (c.starts_with(':'), c.ends_with(':')) {
+            (true, true) => Align::Center,
+            (false, true) => Align::Right,
+            _ => Align::Left,
+        })
+        .collect()
 }
 
 fn fence_of(line: &str) -> Option<(char, usize, &str)> {
@@ -236,13 +258,21 @@ pub fn parse_blocks(src: &str) -> Vec<Block> {
         if line.contains('|') && i + 1 < lines.len() && is_table_separator(lines[i + 1]) {
             flush(&mut para, &mut blocks);
             list_open = false;
+            let align = column_alignments(lines[i + 1]);
             let mut rows = vec![table_cells(line)];
             i += 2;
             while i < lines.len() && lines[i].contains('|') && !lines[i].trim().is_empty() {
                 rows.push(table_cells(lines[i]));
                 i += 1;
             }
-            blocks.push(Block::Table(rows));
+            // Every row gets the header's column count, so the grid stays rectangular.
+            let cols = rows[0].len();
+            for row in rows.iter_mut() {
+                row.resize(cols, String::new());
+            }
+            let mut align = align;
+            align.resize(cols, Align::Left);
+            blocks.push(Block::Table { rows, align });
             continue;
         }
 
@@ -470,11 +500,10 @@ mod tests {
         assert_eq!(parse_blocks("a\n\n---\n\nb"), vec![p("a"), Block::Rule, p("b")]);
         assert_eq!(parse_blocks("* * *"), vec![Block::Rule]);
         assert_eq!(parse_blocks("> quoted\n> more\nafter"), vec![Block::Quote("quoted\nmore".into()), p("after")]);
-        let b = parse_blocks("| Name | Qty |\n|:-----|----:|\n| a \\| b | 1 |\n| c | 22 |\ntail");
-        assert_eq!(
-            b,
-            vec![Block::Table(vec![vec!["Name".into(), "Qty".into()], vec!["a | b".into(), "1".into()], vec!["c".into(), "22".into()],]), p("tail"),]
-        );
+        let b = parse_blocks("| Name | Qty | Note |\n|:-----|----:|:---:|\n| a \\| b | 1 | x |\n| c | 22 |\ntail");
+        let rows: Vec<Vec<String>> =
+            vec![vec!["Name".into(), "Qty".into(), "Note".into()], vec!["a | b".into(), "1".into(), "x".into()], vec!["c".into(), "22".into(), "".into()]];
+        assert_eq!(b, vec![Block::Table { rows, align: vec![Align::Left, Align::Right, Align::Center] }, p("tail")]);
         // A pipe without a separator row is just text.
         assert_eq!(parse_blocks("a | b"), vec![p("a | b")]);
     }

@@ -337,7 +337,7 @@ export component AppWindow inherits Window {
                                         line: line;
                                     }
                                     // The working row under a running turn: full ink, quieted as a whole.
-                                    if App.running: HorizontalLayout {
+                                    if App.running && !App.live-group: HorizontalLayout {
                                         padding-top: 18px;
                                         padding-left: Theme.inset;
                                         padding-right: Theme.inset;
