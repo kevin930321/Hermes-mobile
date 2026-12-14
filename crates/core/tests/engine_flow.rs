@@ -379,7 +379,8 @@ async fn images_are_uploaded_then_submitted_with_the_prompt() {
     assert_eq!(submit["params"]["attachments"], json!([{"path": "/srv/uploads/photo.jpg", "mime": "image/jpeg"}]));
     let items = h.update("the prompt with its image", |u| matches!(u, Update::Items(items) if !items.is_empty())).await;
     let Update::Items(items) = items else { unreachable!() };
-    assert_eq!(items[0].text, "[image: photo.jpg]\nWhat is this?");
+    assert_eq!(items[0].text, "What is this?");
+    assert_eq!(items[0].attachments, vec!["image:photo.jpg".to_string()]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
