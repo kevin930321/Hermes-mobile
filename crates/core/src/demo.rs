@@ -63,6 +63,17 @@ pub fn models() -> Update {
                 efforts: [("claude-sonnet-4.5".to_string(), vec!["low".to_string(), "medium".to_string(), "high".to_string(), "max".to_string()])]
                     .into_iter()
                     .collect(),
+                caps: [(
+                    "claude-sonnet-4.5".to_string(),
+                    crate::protocol::ModelCaps {
+                        reasoning: true,
+                        can_disable: true,
+                        fast: true,
+                        efforts: vec!["low".into(), "medium".into(), "high".into(), "max".into()],
+                    },
+                )]
+                .into_iter()
+                .collect(),
             },
             ProviderModels {
                 slug: "openrouter".into(),
