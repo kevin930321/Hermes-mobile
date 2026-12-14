@@ -1,0 +1,77 @@
+# The official Webapp on a phone: the visual reference Hermes Mobile is matched against.
+#
+# Checks out upstream Hermes Agent at the commit whose Desktop/Webapp source is identical to the
+# 1.0.3 release this app talks to, builds its Webapp renderer, and runs reference/*.spec.ts with
+# upstream's own core E2E harness (a sandbox gateway, a scripted model, Chromium at Android phone
+# size). Screens, computed styles and design tokens are pushed to the `webapp-reference` branch.
+name: Webapp reference
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - reference/**
+      - .github/workflows/webapp-reference.yml
+
+concurrency:
+  group: webapp-reference
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Official Webapp at phone size
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Upstream Hermes Agent (1.0.3 Webapp source)
+        uses: actions/checkout@v4
+        with:
+          repository: NousResearch/hermes-agent
+          ref: 0d1146454c1f98757ec420f14ab480c29dc8367e
+      - name: This repository
+        uses: actions/checkout@v4
+        with:
+          path: mobile
+      - name: Toolchain (upstream's locked Python, Node and pnpm)
+        id: pm
+        uses: ./.github/actions/setup-pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: 'true'
+      - name: JS dependencies
+        run: just js-install
+      - name: Build the Webapp renderer
+        working-directory: apps/desktop
+        run: pnpm run build:webapp
+      - name: Chromium
+        working-directory: apps/desktop
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Capture the reference
+        working-directory: apps/desktop
+        env:
+          HERMES_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
+          REF_OUT: ${{ github.workspace }}/reference-out
+        run: |
+          cp ../../mobile/reference/*.spec.ts e2e/core/
+          pnpm exec playwright test -c e2e/core/playwright.config.ts webapp-mobile-reference.spec.ts || echo "::warning::the reference run failed; publishing what it captured"
+          ls -la "$REF_OUT" || true
+      - name: Publish to the webapp-reference branch
+        working-directory: mobile
+        run: |
+          set -e
+          out="$GITHUB_WORKSPACE/reference-out"
+          [ -d "$out" ] || { echo "::error::nothing captured"; exit 1; }
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan webapp-reference
+          git rm -rf -q . || true
+          rm -rf ./*
+          cp -r "$out"/. .
+          ls *.png | sed 's/.*/![&](&)/' > README.md
+          git add -A
+          git commit -q -m "Webapp reference ${{ github.sha }}"
+          git push -f origin webapp-reference
