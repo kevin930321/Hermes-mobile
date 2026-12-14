@@ -73,6 +73,7 @@ impl Ui {
         app.set_preview_title(file_name(path).into());
         app.set_preview_path(path.into());
         app.set_preview_state(0);
+        app.set_preview_editable(false);
         app.set_preview_rows(ModelRc::from(std::rc::Rc::new(VecModel::<Row>::default())));
         app.set_overlay(10);
         self.previewing = path.to_string();
@@ -145,6 +146,7 @@ impl Ui {
                     }
                     app.set_preview_rows(ModelRc::from(std::rc::Rc::new(VecModel::from(rows))));
                     app.set_preview_state(1);
+                    app.set_preview_editable(!cut);
                 }
                 Err(_) => nothing(&window.global::<Tr>().get_no_preview()),
             },

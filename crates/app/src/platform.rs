@@ -299,6 +299,51 @@ mod imp {
         })
     }
 
+    /// Where the phone's own files start (shared storage).
+    pub fn files_root() -> PathBuf {
+        PathBuf::from("/storage/emulated/0")
+    }
+
+    /// Whether the phone's files may be read: "All files access" on Android 11 and later,
+    /// the storage permission before.
+    pub fn files_allowed() -> bool {
+        with_activity(|env, activity| {
+            if sdk_int(env)? >= 30 {
+                env.call_static_method("android/os/Environment", "isExternalStorageManager", "()Z", &[])?.z()
+            } else {
+                has_permission(env, activity, "android.permission.READ_EXTERNAL_STORAGE")
+            }
+        })
+        .unwrap_or(false)
+    }
+
+    /// Ask for it: the system's "All files access" page for this app, or the permission dialog.
+    pub fn ask_for_files() {
+        let result = with_activity(|env, activity| {
+            if sdk_int(env)? < 30 {
+                return request(env, activity, &["android.permission.READ_EXTERNAL_STORAGE"], 43);
+            }
+            let package = env.call_method(activity, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
+            let package: String = env.get_string(&JString::from(package))?.into();
+            let url = env.new_string(format!("package:{package}"))?;
+            let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&url)])?.l()?;
+            let action = env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
+            let intent =
+                env.new_object("android/content/Intent", "(Ljava/lang/String;Landroid/net/Uri;)V", &[JValue::Object(&action), JValue::Object(&uri)])?;
+            env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
+            Ok(())
+        });
+        if result.is_err() {
+            // Some builds only have the general list.
+            let _ = with_activity(|env, activity| {
+                let action = env.new_string("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION")?;
+                let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+                env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
+                Ok(())
+            });
+        }
+    }
+
     /// Save a file in the phone's Download folder (`Download/Hermes`); answers where it went.
     /// Android 10 and later take it through MediaStore without any permission; older ones
     /// keep it in the app's own Download folder.
@@ -470,6 +515,16 @@ mod imp {
     pub fn notify(_title: &str, _text: &str) -> Result<(), String> {
         Ok(())
     }
+
+    pub fn files_root() -> PathBuf {
+        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    }
+
+    pub fn files_allowed() -> bool {
+        true
+    }
+
+    pub fn ask_for_files() {}
 
     /// On a desktop host: the user's Downloads folder.
     pub fn save_download(name: &str, _mime: &str, bytes: &[u8]) -> Result<String, String> {

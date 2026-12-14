@@ -210,7 +210,8 @@ pub fn split_user_text(raw: &str) -> (String, Vec<String>) {
                 .strip_prefix("[Image attached: ")
                 .or_else(|| trimmed.strip_prefix("[Image attached at: "))
                 .map(|r| ("file", r))
-                .or_else(|| trimmed.strip_prefix("[image: ").map(|r| ("image", r)));
+                .or_else(|| trimmed.strip_prefix("[image: ").map(|r| ("image", r)))
+                .or_else(|| trimmed.strip_prefix("[file: ").map(|r| ("file", r)));
             if let Some((kind, rest)) = lifted.and_then(|(k, r)| r.strip_suffix(']').map(|r| (k, r))) {
                 refs.push(format!("{kind}:{rest}"));
                 continue;

@@ -23,13 +23,12 @@ slint = { version = "1.18", features = ["backend-android-activity-06"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # Agent avatars arrive as image files; screenshots are saved as PNG.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+# The gateway's REST answers (skills, files, config) arrive as JSON.
+serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
-
-[dev-dependencies]
-serde_json = "1"
 
 [build-dependencies]
 slint-build = "1.18"
@@ -68,6 +67,10 @@ max_sdk_version = 32
 # "Hermes finished" when a turn completes while the app is in the background.
 [[package.metadata.android.uses_permission]]
 name = "android.permission.POST_NOTIFICATIONS"
+
+# Attaching files from the phone (Android 11+: "All files access", granted in system settings).
+[[package.metadata.android.uses_permission]]
+name = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
 [package.metadata.android.application]
 label = "Hermes"

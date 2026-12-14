@@ -38,8 +38,15 @@ pub fn agents() -> Update {
     use crate::protocol::Agent;
     Update::Agents {
         agents: vec![
-            Agent { name: "default".into(), label: "Hermes".into(), is_default: true, has_avatar: false, chats: 3 },
-            Agent { name: "echo".into(), label: "Echo".into(), is_default: false, has_avatar: false, chats: 8 },
+            Agent { name: "default".into(), label: "Hermes".into(), is_default: true, has_avatar: false, chats: 3, home: "/home/ubuntu/.hermes".into() },
+            Agent {
+                name: "echo".into(),
+                label: "Echo".into(),
+                is_default: false,
+                has_avatar: false,
+                chats: 8,
+                home: "/home/ubuntu/.hermes/profiles/echo".into(),
+            },
         ],
         selected: "echo".into(),
     }

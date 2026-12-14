@@ -16,6 +16,46 @@ const MAX_ATTACHMENTS: usize = 6;
 const MAX_SIDE: u32 = 2048;
 const MAX_BYTES: usize = 3 * 1024 * 1024;
 
+/// Other files: how many go with one message, and how large each may be.
+const MAX_FILES: usize = 10;
+const MAX_FILE_BYTES: u64 = 20 * 1024 * 1024;
+
+/// A folder of the phone: folders first, then files with their size; hidden entries left out.
+fn list_device_dir(path: &std::path::Path) -> Result<Vec<crate::FsEntry>, String> {
+    let mut entries: Vec<(bool, String, crate::FsEntry)> = std::fs::read_dir(path)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                return None;
+            }
+            let meta = e.metadata().ok()?;
+            let is_dir = meta.is_dir();
+            let detail = if is_dir { String::new() } else { size_label(meta.len()) };
+            let entry = crate::FsEntry {
+                name: name.as_str().into(),
+                path: e.path().to_string_lossy().to_string().into(),
+                is_dir,
+                detail: detail.into(),
+                selected: false,
+            };
+            Some((!is_dir, name.to_lowercase(), entry))
+        })
+        .collect();
+    entries.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    Ok(entries.into_iter().map(|(_, _, e)| e).collect())
+}
+
+/// A file size as a list shows it.
+pub fn size_label(bytes: u64) -> String {
+    match bytes {
+        b if b >= 1024 * 1024 => format!("{:.1} MB", b as f64 / 1_048_576.0),
+        b if b >= 1024 => format!("{} KB", (b as f64 / 1024.0).round() as u64),
+        b => format!("{b} B"),
+    }
+}
+
 /// Reasoning levels offered when the model does not list its own.
 const DEFAULT_EFFORTS: [&str; 3] = ["low", "medium", "high"];
 
@@ -228,30 +268,144 @@ impl Ui {
     }
 
     pub fn remove_attachment(&mut self, id: &str) {
+        if let Some(path) = id.strip_prefix("f:") {
+            self.picked_files.retain(|p| p.to_string_lossy() != path);
+            self.show_attachments();
+            self.mark_device_selection();
+            return;
+        }
         if self.picked.iter().any(|(p, _)| p.id.to_string() == id) {
             self.toggle_photo(id);
         }
     }
 
-    fn show_attachments(&mut self) {
-        let entries: Vec<AttachmentEntry> = self
+    pub(super) fn show_attachments(&mut self) {
+        let mut entries: Vec<AttachmentEntry> = self
             .picked
             .iter()
-            .map(|(p, thumb)| AttachmentEntry { id: p.id.to_string().into(), has_thumb: thumb.is_some(), thumb: thumb.clone().unwrap_or_default() })
+            .map(|(p, thumb)| AttachmentEntry {
+                id: p.id.to_string().into(),
+                has_thumb: thumb.is_some(),
+                thumb: thumb.clone().unwrap_or_default(),
+                is_file: false,
+                name: p.name.as_str().into(),
+            })
             .collect();
+        entries.extend(self.picked_files.iter().map(|path| AttachmentEntry {
+            id: format!("f:{}", path.to_string_lossy()).into(),
+            has_thumb: false,
+            thumb: Default::default(),
+            is_file: true,
+            name: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into(),
+        }));
         self.attachments.set_vec(entries);
+    }
+
+    // ---- the phone's own files ----
+
+    /// Show a folder of the phone in the picker's Files tab (`""`: where the last one was).
+    pub fn device_open(&mut self, path: &str) {
+        let Some(window) = self.window.upgrade() else { return };
+        let app = window.global::<App>();
+        if !platform::files_allowed() {
+            app.set_device_state(2);
+            return;
+        }
+        let path = if path.is_empty() {
+            if self.device_path.as_os_str().is_empty() {
+                platform::files_root()
+            } else {
+                self.device_path.clone()
+            }
+        } else {
+            std::path::PathBuf::from(path)
+        };
+        match list_device_dir(&path) {
+            Ok(entries) => {
+                self.device_path = path.clone();
+                self.device_entries.set_vec(entries);
+                self.mark_device_selection();
+                app.set_device_path(path.to_string_lossy().to_string().into());
+                app.set_device_can_up(path != platform::files_root() && path.parent().is_some());
+                app.set_device_state(1);
+            }
+            Err(error) => {
+                app.set_device_message(error.into());
+                app.set_device_state(3);
+            }
+        }
+    }
+
+    pub fn device_up(&mut self) {
+        if let Some(parent) = self.device_path.parent().map(|p| p.to_path_buf()) {
+            self.device_open(&parent.to_string_lossy());
+        }
+    }
+
+    pub fn device_toggle(&mut self, path: &str) {
+        let path = std::path::PathBuf::from(path);
+        if let Some(at) = self.picked_files.iter().position(|p| *p == path) {
+            self.picked_files.remove(at);
+        } else {
+            let zh = self.zh();
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            if size > MAX_FILE_BYTES {
+                self.show_toast(if zh { "檔案太大（上限 20 MB）" } else { "That file is too large (20 MB at most)" });
+                return;
+            }
+            if self.picked_files.len() >= MAX_FILES {
+                self.show_toast(&if zh { format!("一則訊息最多附加 {MAX_FILES} 個檔案") } else { format!("Up to {MAX_FILES} files per message") });
+                return;
+            }
+            self.picked_files.push(path);
+        }
+        self.mark_device_selection();
+        self.show_attachments();
+    }
+
+    fn mark_device_selection(&mut self) {
+        for k in 0..self.device_entries.row_count() {
+            if let Some(mut entry) = self.device_entries.row_data(k) {
+                let selected = self.picked_files.iter().any(|p| p.to_string_lossy() == entry.path.as_str());
+                if entry.selected != selected {
+                    entry.selected = selected;
+                    self.device_entries.set_row_data(k, entry);
+                }
+            }
+        }
+    }
+
+    /// Ask for file access, then show the files once it is given (the person comes back from
+    /// the system's settings page).
+    pub fn ask_files(&mut self) {
+        platform::ask_for_files();
+        let mut tries = 0;
+        self.files_timer.start(slint::TimerMode::Repeated, Duration::from_millis(500), move || {
+            tries += 1;
+            let allowed = platform::files_allowed();
+            if allowed || tries > 240 {
+                crate::with_ui(|ui| {
+                    ui.files_timer.stop();
+                    if allowed {
+                        ui.device_open("");
+                    }
+                });
+            }
+        });
     }
 
     /// Send the composer: with the picked photos, read and scaled off the UI thread.
     pub fn send(&mut self, text: &str) {
         self.completions_clear();
         let Some(engine) = self.engine.clone() else { return };
-        if self.picked.is_empty() {
+        if self.picked.is_empty() && self.picked_files.is_empty() {
             engine.send(Command::Send(text.to_string()));
             return;
         }
         let picked: Vec<platform::Photo> = self.picked.drain(..).map(|(p, _)| p).collect();
+        let picked_files: Vec<std::path::PathBuf> = self.picked_files.drain(..).collect();
         self.show_attachments();
+        self.mark_device_selection();
         for k in 0..self.gallery.row_count() {
             if let Some(mut entry) = self.gallery.row_data(k).filter(|e| e.selected) {
                 entry.selected = false;
@@ -268,14 +422,22 @@ impl Ui {
                     Err(error) => failed.push(format!("{}: {error}", photo.name)),
                 }
             }
+            let mut files = Vec::new();
+            for path in picked_files {
+                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
+                match std::fs::read(&path) {
+                    Ok(bytes) => files.push(Upload { name, bytes }),
+                    Err(error) => failed.push(format!("{name}: {error}")),
+                }
+            }
             if !failed.is_empty() {
                 let message = failed.join("\n");
                 let _ = slint::invoke_from_event_loop(move || crate::with_ui(|ui| ui.show_toast(&message)));
             }
-            if images.is_empty() && text.trim().is_empty() {
+            if images.is_empty() && files.is_empty() && text.trim().is_empty() {
                 return;
             }
-            engine.send(Command::SendWithImages { text, images });
+            engine.send(Command::SendWithImages { text, images, files });
         });
     }
 
@@ -461,6 +623,7 @@ impl Ui {
     /// Start the composer over (demo scenes switch between canned screens).
     pub fn reset_compose(&mut self) {
         self.picked.clear();
+        self.picked_files.clear();
         self.show_attachments();
         self.completions_clear();
         self.editing = None;
@@ -506,6 +669,13 @@ impl Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_read_as_people_write_them() {
+        assert_eq!(size_label(900), "900 B");
+        assert_eq!(size_label(15_360), "15 KB");
+        assert_eq!(size_label(3 * 1024 * 1024), "3.0 MB");
+    }
 
     #[test]
     fn image_lines_are_not_edited() {

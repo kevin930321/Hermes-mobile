@@ -5,8 +5,9 @@
 // scrim; page insets collapse to 16px; a dialog is the whole window.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner } from "widgets.slint";
+import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry } from "state.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton } from "widgets.slint";
+import { SkillsPage, MemoryPage, ConfigPage, FilesPanel, EditorSheet, DeviceFiles } from "pages.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
 import "../assets/fonts/HMSans-SemiBold.ttf";
@@ -16,7 +17,7 @@ import "../assets/fonts/Oswald-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Bold.ttf";
 
-export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry }
+export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry }
 
 // The wordmark block: Oswald Light for the name, a mono caption under it.
 component Wordmark inherits VerticalLayout {
@@ -279,7 +280,7 @@ export component AppWindow inherits Window {
                             Text {
                                 x: 12px;
                                 width: parent.width - 24px;
-                                text: App.has-session && App.session-title != "" ? App.session-title : Tr.new-chat;
+                                text: App.page == 1 ? Tr.skills : App.page == 2 ? Tr.memory : App.page == 3 ? Tr.config : App.has-session && App.session-title != "" ? App.session-title : Tr.new-chat;
                                 color: Theme.text;
                                 font-size: 14px;
                                 vertical-alignment: center;
@@ -287,7 +288,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         title-touch := TouchArea {
-                            enabled: App.has-session && App.session-id != "";
+                            enabled: App.page == 0 && App.has-session && App.session-id != "";
                             clicked => {
                                 App.target-id = App.session-id;
                                 App.target-title = App.session-title;
@@ -299,14 +300,17 @@ export component AppWindow inherits Window {
                     Tile {
                         icon: @image-url("../assets/icons/plus.svg");
                         tapped => {
+                            App.show-page(0);
                             App.new-chat();
                         }
                     }
+                    // The right panel: the conversation's working folder, as the webapp's right sidebar.
                     Tile {
-                        icon: @image-url("../assets/icons/sliders-horizontal.svg");
+                        icon: @image-url("../assets/icons/folder.svg");
                         tapped => {
                             keys.focus();
-                            App.overlay = 5;
+                            App.files-open = true;
+                            App.fs-refresh();
                         }
                     }
                 }
@@ -895,8 +899,29 @@ export component AppWindow inherits Window {
                                         alignment: start;
                                         spacing: 8px;
                                         for a in App.attachments: Rectangle {
-                                            width: 56px;
+                                            width: a.is-file ? 150px : 56px;
                                             height: 56px;
+                                            if a.is-file: HorizontalLayout {
+                                                padding-left: 10px;
+                                                padding-right: 28px;
+                                                spacing: 6px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Icon {
+                                                        source: @image-url("../assets/icons/file-text.svg");
+                                                        size: 15px;
+                                                        tint: Theme.text-3;
+                                                    }
+                                                }
+                                                Text {
+                                                    horizontal-stretch: 1;
+                                                    text: a.name;
+                                                    color: Theme.text-2;
+                                                    font-size: 12px;
+                                                    vertical-alignment: center;
+                                                    overflow: elide;
+                                                }
+                                            }
                                             border-radius: 6px;
                                             border-width: 1px;
                                             border-color: Theme.ink-14;
@@ -1085,6 +1110,22 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+
+        // ---- the agent's pages, over the stage ----
+        if App.screen == 2 && App.page != 0: Rectangle {
+            x: 0px;
+            y: root.top-inset + 48px;
+            width: root.width;
+            height: root.height - self.y - root.bottom-inset;
+            background: Theme.stage-solid;
+            border-top-left-radius: 15px;
+            border-top-right-radius: 15px;
+            clip: true;
+            TouchArea { }
+            if App.page == 1: SkillsPage { }
+            if App.page == 2: MemoryPage { }
+            if App.page == 3: ConfigPage { }
         }
 
         // ---- sign-in ----
@@ -1347,7 +1388,75 @@ export component AppWindow inherits Window {
                 width: 1px;
                 background: Theme.ink-10;
             }
+            HorizontalLayout {
+            // The rail: where the webapp's left icon column goes.
             VerticalLayout {
+                width: 56px;
+                padding-top: root.top-inset + 12px;
+                padding-bottom: root.bottom-safe + 8px;
+                spacing: 2px;
+                RailButton {
+                    icon: @image-url("../assets/icons/message-square.svg");
+                    label: Tr.chats-nav;
+                    selected: App.page == 0;
+                    tapped => {
+                        App.show-page(0);
+                    }
+                }
+                RailButton {
+                    icon: @image-url("../assets/icons/zap.svg");
+                    label: Tr.skills;
+                    selected: App.page == 1;
+                    tapped => {
+                        App.show-page(1);
+                        App.drawer = false;
+                    }
+                }
+                RailButton {
+                    icon: @image-url("../assets/icons/brain.svg");
+                    label: Tr.memory;
+                    selected: App.page == 2;
+                    tapped => {
+                        App.show-page(2);
+                        App.drawer = false;
+                    }
+                }
+                RailButton {
+                    icon: @image-url("../assets/icons/file-text.svg");
+                    label: Tr.config;
+                    selected: App.page == 3;
+                    tapped => {
+                        App.show-page(3);
+                        App.drawer = false;
+                    }
+                }
+                RailButton {
+                    icon: @image-url("../assets/icons/folder.svg");
+                    label: Tr.files;
+                    tapped => {
+                        App.drawer = false;
+                        App.files-open = true;
+                        App.fs-refresh();
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                }
+                RailButton {
+                    icon: @image-url("../assets/icons/settings.svg");
+                    label: Tr.settings;
+                    tapped => {
+                        App.drawer = false;
+                        App.overlay = 5;
+                    }
+                }
+            }
+            Rectangle {
+                width: 1px;
+                background: Theme.ink-10;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
                 padding-top: root.top-inset;
                 padding-bottom: root.bottom-safe;
 
@@ -1600,10 +1709,48 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+            }
+        }
+
+        // ---- the right panel: the workspace's files, over a scrim ----
+        Rectangle {
+            visible: self.opacity > 0.01;
+            opacity: App.files-open ? 1 : 0;
+            background: Theme.scrim;
+            animate opacity {
+                duration: 240ms;
+                easing: ease-out;
+            }
+            TouchArea {
+                clicked => {
+                    App.files-open = false;
+                }
+            }
+        }
+        Rectangle {
+            x: App.files-open ? root.width - self.width : root.width + 4px;
+            y: 0px;
+            width: min(root.width - 40px, 400px);
+            height: root.height;
+            background: Theme.sidebar;
+            animate x {
+                duration: 240ms;
+                easing: ease-out;
+            }
+            TouchArea { }
+            Rectangle {
+                x: 0px;
+                width: 1px;
+                background: Theme.ink-10;
+            }
+            FilesPanel {
+                top-inset: root.top-inset;
+                bottom-inset: root.bottom-safe;
+            }
         }
 
         // ---- floating layers: one scrim, then whichever sheet or dialog is open ----
-        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8: Rectangle {
+        if (App.overlay >= 1 && App.overlay <= 4) || App.overlay == 6 || App.overlay == 8 || App.overlay == 11: Rectangle {
             background: Theme.scrim;
             TouchArea {
                 clicked => {
@@ -1823,6 +1970,12 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                         overflow: elide;
                     }
+                    if App.preview-editable: Tile {
+                        icon: @image-url("../assets/icons/pencil.svg");
+                        tapped => {
+                            App.edit-file(App.preview-path);
+                        }
+                    }
                     Tile {
                         icon: @image-url("../assets/icons/arrow-down.svg");
                         tapped => {
@@ -1916,12 +2069,49 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                // Photos · Files
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-bottom: 8px;
+                    Rectangle {
+                        height: 34px;
+                        border-radius: 3px;
+                        background: Theme.field;
+                        border-width: 1px;
+                        border-color: Theme.ink-10;
+                        HorizontalLayout {
+                            padding: 2px;
+                            spacing: 2px;
+                            for tab[index] in [Tr.photos-tab, Tr.files-tab]: Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 2px;
+                                background: App.picker-tab == index ? Theme.brand-selected : transparent;
+                                Text {
+                                    text: tab;
+                                    color: App.picker-tab == index ? Theme.text : Theme.text-3;
+                                    font-size: 13px;
+                                    font-weight: App.picker-tab == index ? 600 : 400;
+                                }
+                                TouchArea {
+                                    clicked => {
+                                        App.picker-tab = index;
+                                        if (index == 1) {
+                                            App.device-open("");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Rectangle {
                     vertical-stretch: 1;
-                    if App.gallery-state == 0: Caption {
+                    if App.picker-tab == 1: DeviceFiles { }
+                    if App.picker-tab == 0 && App.gallery-state == 0: Caption {
                         text: "…";
                     }
-                    if App.gallery-state == 2: VerticalLayout {
+                    if App.picker-tab == 0 && App.gallery-state == 2: VerticalLayout {
                         alignment: center;
                         padding: 32px;
                         spacing: 16px;
@@ -1939,7 +2129,7 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    if App.gallery-state == 3: Text {
+                    if App.picker-tab == 0 && App.gallery-state == 3: Text {
                         width: parent.width - 64px;
                         text: App.gallery-message;
                         color: Theme.text-3;
@@ -1947,10 +2137,10 @@ export component AppWindow inherits Window {
                         wrap: word-wrap;
                         horizontal-alignment: center;
                     }
-                    if App.gallery-state == 1 && App.gallery.length == 0: Caption {
+                    if App.picker-tab == 0 && App.gallery-state == 1 && App.gallery.length == 0: Caption {
                         text: Tr.no-photos;
                     }
-                    if App.gallery-state == 1: Flickable {
+                    if App.picker-tab == 0 && App.gallery-state == 1: Flickable {
                         content-height: ceil(App.gallery.length / 3) * (picker.cell + 2px);
                         for photo[index] in App.gallery: Rectangle {
                             x: mod(index, 3) * (picker.cell + 2px);
@@ -1994,6 +2184,96 @@ export component AppWindow inherits Window {
             }
         }
 
+        // What can be done with a workspace file or a skill.
+        if App.overlay == 11: Rectangle {
+            x: 0px;
+            y: root.height - self.height;
+            width: root.width;
+            height: item-actions.preferred-height;
+            background: Theme.elevated;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.ink-10;
+            TouchArea { }
+            item-actions := VerticalLayout {
+                padding: 10px;
+                padding-bottom: root.bottom-safe + 12px;
+                spacing: 2px;
+                Text {
+                    height: 40px;
+                    text: "  " + App.target-title;
+                    color: Theme.text-3;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if App.dialog-kind == 1 && !App.target-dir: SheetAction {
+                    icon: @image-url("../assets/icons/pencil.svg");
+                    label: Tr.edit-label;
+                    tapped => {
+                        App.overlay = 0;
+                        App.edit-file(App.target-id);
+                    }
+                }
+                if App.dialog-kind == 1: SheetAction {
+                    icon: @image-url("../assets/icons/message-square.svg");
+                    label: Tr.add-to-message;
+                    tapped => {
+                        App.overlay = 0;
+                        App.files-open = false;
+                        App.attach-path(App.target-id);
+                    }
+                }
+                if App.dialog-kind == 1: SheetAction {
+                    icon: @image-url("../assets/icons/copy.svg");
+                    label: Tr.copy-path;
+                    tapped => {
+                        App.overlay = 0;
+                        App.copy-path(App.target-id);
+                    }
+                }
+                if App.dialog-kind == 1: SheetAction {
+                    icon: @image-url("../assets/icons/pencil.svg");
+                    label: Tr.rename;
+                    tapped => {
+                        App.rename-text = App.target-title;
+                        App.overlay = 3;
+                    }
+                }
+                if App.dialog-kind == 2: SheetAction {
+                    icon: @image-url("../assets/icons/pencil.svg");
+                    label: Tr.edit-label;
+                    tapped => {
+                        App.overlay = 0;
+                        App.open-skill(App.target-id);
+                    }
+                }
+                if App.dialog-kind == 2: SheetAction {
+                    icon: @image-url("../assets/icons/zap.svg");
+                    label: App.target-enabled ? Tr.disable : Tr.enable;
+                    tapped => {
+                        App.overlay = 0;
+                        App.toggle-skill(App.target-id, !App.target-enabled);
+                    }
+                }
+                SheetAction {
+                    icon: @image-url("../assets/icons/trash-2.svg");
+                    label: Tr.delete-label;
+                    danger: true;
+                    tapped => {
+                        App.overlay = 4;
+                    }
+                }
+            }
+        }
+
+        // A file or a skill being written.
+        if App.overlay == 12: EditorSheet {
+            top-inset: root.top-inset;
+            bottom-inset: root.bottom-inset;
+        }
+
         // What can be done with one chat.
         if App.overlay == 2: Rectangle {
             x: 0px;
@@ -2024,6 +2304,7 @@ export component AppWindow inherits Window {
                     label: Tr.rename;
                     tapped => {
                         App.rename-text = App.target-title;
+                        App.dialog-kind = 0;
                         App.overlay = 3;
                     }
                 }
@@ -2048,6 +2329,7 @@ export component AppWindow inherits Window {
                     label: Tr.delete-label;
                     danger: true;
                     tapped => {
+                        App.dialog-kind = 0;
                         App.overlay = 4;
                     }
                 }
@@ -2072,7 +2354,7 @@ export component AppWindow inherits Window {
                 padding: 16px;
                 spacing: 14px;
                 Text {
-                    text: App.overlay == 3 ? Tr.rename : Tr.delete-label;
+                    text: App.overlay == 3 ? (App.dialog-kind == 3 ? Tr.new-folder : Tr.rename) : Tr.delete-label;
                     font-family: Theme.display;
                     font-weight: 300;
                     font-size: 24px;
@@ -2082,12 +2364,16 @@ export component AppWindow inherits Window {
                 if App.overlay == 3: Field {
                     text <=> App.rename-text;
                     accepted => {
-                        App.rename-chat(App.target-id, App.rename-text);
+                        if (App.dialog-kind == 0) {
+                            App.rename-chat(App.target-id, App.rename-text);
+                        } else {
+                            App.rename-item(App.dialog-kind, App.target-id, App.rename-text);
+                        }
                         App.overlay = 0;
                     }
                 }
                 if App.overlay == 4: Text {
-                    text: Tr.delete-confirm;
+                    text: App.dialog-kind == 1 ? Tr.delete-file-confirm : App.dialog-kind == 2 ? Tr.delete-skill-confirm : Tr.delete-confirm;
                     color: Theme.text-2;
                     font-size: 14px;
                     wrap: word-wrap;
@@ -2105,7 +2391,11 @@ export component AppWindow inherits Window {
                         label: Tr.save;
                         enabled: App.rename-text != "";
                         tapped => {
-                            App.rename-chat(App.target-id, App.rename-text);
+                            if (App.dialog-kind == 0) {
+                                App.rename-chat(App.target-id, App.rename-text);
+                            } else {
+                                App.rename-item(App.dialog-kind, App.target-id, App.rename-text);
+                            }
                             App.overlay = 0;
                         }
                     }
@@ -2113,7 +2403,11 @@ export component AppWindow inherits Window {
                         tone: 3;
                         label: Tr.delete-label;
                         tapped => {
-                            App.delete-chat(App.target-id);
+                            if (App.dialog-kind == 0) {
+                                App.delete-chat(App.target-id);
+                            } else {
+                                App.delete-item(App.dialog-kind, App.target-id);
+                            }
                             App.overlay = 0;
                         }
                     }

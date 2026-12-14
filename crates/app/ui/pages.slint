@@ -1,0 +1,645 @@
+// The agent's own things, as the webapp's capability and agent-settings pages show them, on a
+// phone: its skills, its memory and identity files, its config.yaml; and the right panel's
+// workspace files. Each fills the stage under the band.
+
+import { Theme, Tr } from "theme.slint";
+import { App, SkillEntry, FsEntry } from "state.slint";
+import { Icon, Tile, Btn, Field, Caption, Spinner, Switch, CodeEditor, FileRow } from "widgets.slint";
+
+// A page's title row: the Oswald heading, a line under it, and whatever acts on the page.
+component PageHeading inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    height: 64px;
+    padding-left: 18px;
+    padding-right: 10px;
+    spacing: 8px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Text {
+            text: root.title;
+            font-family: Theme.display;
+            font-weight: 300;
+            font-size: 30px;
+            letter-spacing: -1px;
+            color: Theme.text;
+            overflow: elide;
+        }
+        if root.subtitle != "": Text {
+            text: root.subtitle;
+            font-family: Theme.mono;
+            font-size: 11px;
+            color: Theme.text-4;
+            overflow: elide;
+        }
+    }
+    @children
+}
+
+// A small text button in a page heading.
+component HeadingButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback tapped();
+    width: row.preferred-width + 22px;
+    height: 34px;
+    border-radius: 3px;
+    background: !root.enabled ? Theme.ink-5 : root.primary ? (touch.pressed ? Theme.brand-ink : Theme.brand) : touch.pressed ? Theme.ink-7 : Theme.ink-4;
+    row := HorizontalLayout {
+        x: 11px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 14px;
+                tint: root.primary && root.enabled ? Theme.on-brand : Theme.text-2;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.primary && root.enabled ? Theme.on-brand : Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
+// Loading, failed, or the content.
+component PageState inherits Rectangle {
+    in property <int> state;
+    in property <string> message;
+    callback retry();
+    if root.state == 0: Spinner { }
+    if root.state == 2: VerticalLayout {
+        alignment: center;
+        padding: 32px;
+        spacing: 14px;
+        Text {
+            text: root.message;
+            color: Theme.text-3;
+            font-size: 14px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            HeadingButton {
+                label: Tr.reload;
+                icon: @image-url("../assets/icons/refresh-cw.svg");
+                tapped => {
+                    root.retry();
+                }
+            }
+        }
+    }
+}
+
+// The editor's frame: a card on the stage, the text inside it.
+component EditorCard inherits Rectangle {
+    in-out property <string> text;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.ink-10;
+    background: Theme.ink-4;
+    editor := CodeEditor {
+        width: parent.width;
+        height: parent.height;
+        text <=> root.text;
+    }
+}
+
+export component SkillsPage inherits Rectangle {
+    VerticalLayout {
+        PageHeading {
+            title: Tr.skills;
+            subtitle: App.skills-state == 1 ? App.skills-on + " / " + App.skills.length + " " + Tr.enabled-count : "";
+            VerticalLayout {
+                alignment: center;
+                HeadingButton {
+                    label: Tr.new-skill;
+                    icon: @image-url("../assets/icons/plus.svg");
+                    primary: true;
+                    tapped => {
+                        App.new-skill();
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-bottom: 8px;
+            Field {
+                placeholder: Tr.search-skills;
+                text <=> App.skills-query;
+                edited => {
+                    App.filter-skills();
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.skills-state != 1: PageState {
+                state: App.skills-state;
+                message: App.skills-message;
+                retry => {
+                    App.load-skills();
+                }
+            }
+            if App.skills-state == 1: Flickable {
+                VerticalLayout {
+                    alignment: start;
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    padding-bottom: 24px;
+                    for skill in App.skills: VerticalLayout {
+                        if skill.header != "": Text {
+                            height: 34px;
+                            text: "  " + skill.header;
+                            color: Theme.text-4;
+                            font-family: Theme.mono;
+                            font-size: 11px;
+                            letter-spacing: 1px;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            min-height: 58px;
+                            border-radius: 6px;
+                            background: skill-touch.pressed ? Theme.ink-5 : transparent;
+                            property <bool> held: false;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                padding-top: 8px;
+                                padding-bottom: 8px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text {
+                                            text: skill.name;
+                                            color: skill.enabled ? Theme.text : Theme.text-4;
+                                            font-size: 14px;
+                                            font-weight: 600;
+                                            overflow: elide;
+                                        }
+                                        if skill.provenance != "" && skill.provenance != "agent": Text {
+                                            text: skill.provenance;
+                                            color: Theme.text-4;
+                                            font-family: Theme.mono;
+                                            font-size: 10px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    if skill.description != "": Text {
+                                        text: skill.description;
+                                        color: Theme.text-3;
+                                        font-size: 12.5px;
+                                        wrap: word-wrap;
+                                        max-height: 36px;
+                                        overflow: elide;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Switch {
+                                        on: skill.enabled;
+                                        toggled(on) => {
+                                            App.toggle-skill(skill.name, on);
+                                        }
+                                    }
+                                }
+                            }
+                            skill-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.kind == PointerEventKind.down) {
+                                        parent.held = false;
+                                    }
+                                }
+                                clicked => {
+                                    if (!parent.held) {
+                                        App.open-skill(skill.name);
+                                    }
+                                }
+                            }
+                            Timer {
+                                interval: 450ms;
+                                running: skill-touch.pressed && !parent.held;
+                                triggered => {
+                                    parent.held = true;
+                                    App.dialog-kind = 2;
+                                    App.target-id = skill.name;
+                                    App.target-title = skill.name;
+                                    App.target-enabled = skill.enabled;
+                                    App.overlay = 11;
+                                }
+                            }
+                        }
+                    }
+                    if App.skills.length == 0: Text {
+                        height: 60px;
+                        text: App.skills-query != "" ? Tr.no-results : "—";
+                        color: Theme.text-4;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MemoryPage inherits Rectangle {
+    VerticalLayout {
+        PageHeading {
+            title: Tr.memory;
+            subtitle: App.memory-path;
+            VerticalLayout {
+                alignment: center;
+                HeadingButton {
+                    label: Tr.save;
+                    icon: @image-url("../assets/icons/check.svg");
+                    primary: true;
+                    enabled: App.memory-state == 1;
+                    tapped => {
+                        App.save-memory(App.memory-text);
+                    }
+                }
+            }
+        }
+        // MEMORY.md · USER.md · SOUL.md
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-bottom: 10px;
+            Rectangle {
+                height: 36px;
+                border-radius: 3px;
+                background: Theme.field;
+                border-width: 1px;
+                border-color: Theme.ink-10;
+                HorizontalLayout {
+                    padding: 2px;
+                    spacing: 2px;
+                    for tab[index] in [
+                        { file: "MEMORY.md", label: Tr.memory-file },
+                        { file: "USER.md", label: Tr.user-file },
+                        { file: "SOUL.md", label: Tr.soul-file },
+                    ]: Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 2px;
+                        background: App.memory-tab == index ? Theme.brand-selected : transparent;
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: tab.file;
+                                color: App.memory-tab == index ? Theme.text : Theme.text-3;
+                                font-family: Theme.mono;
+                                font-size: 11.5px;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: tab.label;
+                                color: Theme.text-4;
+                                font-size: 10px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            clicked => {
+                                App.memory-tab = index;
+                                App.load-memory(index);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.memory-state != 1: PageState {
+                state: App.memory-state;
+                message: App.memory-message;
+                retry => {
+                    App.load-memory(App.memory-tab);
+                }
+            }
+            if App.memory-state == 1: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 12px;
+                EditorCard {
+                    text <=> App.memory-text;
+                }
+            }
+        }
+    }
+}
+
+export component ConfigPage inherits Rectangle {
+    VerticalLayout {
+        PageHeading {
+            title: "config.yaml";
+            subtitle: App.config-path;
+            VerticalLayout {
+                alignment: center;
+                HeadingButton {
+                    label: Tr.save;
+                    icon: @image-url("../assets/icons/check.svg");
+                    primary: true;
+                    enabled: App.config-state == 1;
+                    tapped => {
+                        App.save-config(App.config-text);
+                    }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.config-state != 1: PageState {
+                state: App.config-state;
+                message: App.config-message;
+                retry => {
+                    App.load-config();
+                }
+            }
+            if App.config-state == 1: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 12px;
+                EditorCard {
+                    text <=> App.config-text;
+                }
+            }
+        }
+    }
+}
+
+// The right panel: the conversation's working folder.
+export component FilesPanel inherits Rectangle {
+    in property <length> top-inset;
+    in property <length> bottom-inset;
+    VerticalLayout {
+        padding-top: root.top-inset;
+        padding-bottom: root.bottom-inset;
+        HorizontalLayout {
+            height: 56px;
+            padding-left: 16px;
+            padding-right: 6px;
+            spacing: 2px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: App.fs-name != "" ? App.fs-name : Tr.files;
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if App.fs-path != "": Text {
+                    text: App.fs-path;
+                    color: Theme.text-4;
+                    font-family: Theme.mono;
+                    font-size: 10.5px;
+                    overflow: elide;
+                }
+            }
+            if App.fs-can-up: Tile {
+                icon: @image-url("../assets/icons/arrow-up.svg");
+                tapped => {
+                    App.fs-up();
+                }
+            }
+            Tile {
+                icon: @image-url("../assets/icons/plus.svg");
+                tapped => {
+                    App.dialog-kind = 3;
+                    App.target-id = App.fs-path;
+                    App.rename-text = "";
+                    App.overlay = 3;
+                }
+            }
+            Tile {
+                icon: @image-url("../assets/icons/refresh-cw.svg");
+                tapped => {
+                    App.fs-refresh();
+                }
+            }
+            Tile {
+                icon: @image-url("../assets/icons/x.svg");
+                tapped => {
+                    App.files-open = false;
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.ink-10;
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.fs-state == 0: Spinner { }
+            if App.fs-state == 2: Text {
+                width: parent.width - 48px;
+                text: App.fs-message;
+                color: Theme.text-3;
+                font-size: 13px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            if App.fs-state == 1 && App.fs-entries.length == 0: Caption {
+                text: Tr.empty-folder;
+            }
+            if App.fs-state == 1: Flickable {
+                VerticalLayout {
+                    alignment: start;
+                    padding: 6px;
+                    for entry in App.fs-entries: FileRow {
+                        entry: entry;
+                        tapped => {
+                            if (entry.is-dir) {
+                                App.fs-open(entry.path);
+                            } else {
+                                App.open-file(entry.path);
+                            }
+                        }
+                        held => {
+                            App.dialog-kind = 1;
+                            App.target-id = entry.path;
+                            App.target-title = entry.name;
+                            App.target-dir = entry.is-dir;
+                            App.overlay = 11;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A file or skill being written: full screen, saved with one tap.
+export component EditorSheet inherits Rectangle {
+    in property <length> top-inset;
+    in property <length> bottom-inset;
+    background: Theme.stage-solid;
+    TouchArea { }
+    VerticalLayout {
+        padding-top: root.top-inset;
+        padding-bottom: root.bottom-inset;
+        HorizontalLayout {
+            height: 56px;
+            padding-left: 6px;
+            padding-right: 10px;
+            spacing: 6px;
+            Tile {
+                icon: @image-url("../assets/icons/x.svg");
+                tapped => {
+                    App.overlay = 0;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: App.editor-title;
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if App.editor-subtitle != "": Text {
+                    text: App.editor-subtitle;
+                    color: Theme.text-4;
+                    font-family: Theme.mono;
+                    font-size: 10.5px;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HeadingButton {
+                    label: Tr.save;
+                    icon: @image-url("../assets/icons/check.svg");
+                    primary: true;
+                    enabled: !App.editor-busy && (!App.editor-naming || App.editor-name != "");
+                    tapped => {
+                        App.save-editor(App.editor-name, App.editor-text);
+                    }
+                }
+            }
+        }
+        if App.editor-naming: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: 8px;
+            Field {
+                placeholder: Tr.skill-name;
+                mono: true;
+                text <=> App.editor-name;
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: 12px;
+            if App.editor-busy && App.editor-text == "": Spinner { }
+            EditorCard {
+                text <=> App.editor-text;
+            }
+        }
+    }
+}
+
+// The attach picker's second tab: the phone's own files.
+export component DeviceFiles inherits Rectangle {
+    VerticalLayout {
+        HorizontalLayout {
+            height: 40px;
+            padding-left: 14px;
+            padding-right: 6px;
+            spacing: 4px;
+            Text {
+                horizontal-stretch: 1;
+                text: App.device-path;
+                color: Theme.text-4;
+                font-family: Theme.mono;
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if App.device-can-up: Tile {
+                icon: @image-url("../assets/icons/arrow-up.svg");
+                tapped => {
+                    App.device-up();
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if App.device-state == 0: Spinner { }
+            if App.device-state == 2: VerticalLayout {
+                alignment: center;
+                padding: 32px;
+                spacing: 16px;
+                Text {
+                    text: Tr.files-why;
+                    color: Theme.text-2;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
+                Btn {
+                    label: Tr.allow-files;
+                    tapped => {
+                        App.ask-files();
+                    }
+                }
+            }
+            if App.device-state == 3: Text {
+                width: parent.width - 64px;
+                text: App.device-message;
+                color: Theme.text-3;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            if App.device-state == 1 && App.device-entries.length == 0: Caption {
+                text: Tr.empty-folder;
+            }
+            if App.device-state == 1: Flickable {
+                VerticalLayout {
+                    alignment: start;
+                    padding: 6px;
+                    for entry in App.device-entries: FileRow {
+                        entry: entry;
+                        selectable: true;
+                        tapped => {
+                            if (entry.is-dir) {
+                                App.device-open(entry.path);
+                            } else {
+                                App.device-toggle(entry.path);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

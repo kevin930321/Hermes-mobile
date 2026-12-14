@@ -4,6 +4,7 @@
 //! All network work runs in spawned tasks that report back as messages, so the actor's own
 //! handlers never wait and its state needs no locks.
 
+use crate::api::Api;
 use crate::auth::{self, AuthError};
 use crate::model::{Change, Item, ItemKind, Transcript};
 use crate::protocol::{
@@ -66,7 +67,11 @@ pub enum Command {
     SendWithImages {
         text: String,
         images: Vec<Upload>,
+        /// Any other files (documents, code, data), staged for the agent to read.
+        files: Vec<Upload>,
     },
+    /// A request to the gateway's REST surface; answered with [`Update::Api`].
+    Api(Api),
     /// Replace the person's message at transcript `index` and run the conversation again from it.
     Edit {
         index: usize,
@@ -147,6 +152,8 @@ pub struct SessionView {
     pub omitted: usize,
     /// The reasoning level the conversation runs with; empty: the model's default.
     pub reasoning: String,
+    /// The conversation's working folder on the gateway's machine (empty: not known).
+    pub cwd: String,
 }
 
 /// What the UI is told.
@@ -200,6 +207,11 @@ pub enum Update {
     Queue(Vec<Queued>),
     /// What the open conversation has used (none: not known yet).
     Usage(Option<Usage>),
+    /// The answer to a [`Command::Api`] request: its JSON, or why it failed.
+    Api {
+        call: Api,
+        result: Result<Value, String>,
+    },
     /// A file asked for with [`Command::FetchFile`].
     File {
         path: String,
@@ -242,6 +254,10 @@ enum Internal {
     AuthExpired(u64, String),
     HandshakeTimeout(u64),
     Reconnect(u64),
+    ApiDone {
+        call: Api,
+        result: Result<Value, String>,
+    },
     Fetched {
         path: String,
         download: bool,
@@ -277,6 +293,7 @@ enum Pending {
     },
     Create,
     Attach,
+    AttachFile,
     Submit,
     Slash,
     Complete(String),
@@ -309,6 +326,7 @@ struct Current {
     title: String,
     model: String,
     workspace: String,
+    cwd: String,
     running: bool,
     loading: bool,
     status: String,
@@ -336,6 +354,10 @@ struct Outgoing {
     tries: u32,
     /// Sent while a turn runs: the gateway holds it in the queue, it is not shown yet.
     queued: bool,
+    /// Other files, staged with `file.attach` one by one.
+    files: Vec<Upload>,
+    /// The `@file:` refs the staged files answered with, sent ahead of the text.
+    refs: Vec<String>,
 }
 
 /// A handle to the running engine.
@@ -749,6 +771,7 @@ impl Actor {
                 title: cur.title.clone(),
                 model: cur.model.clone(),
                 workspace: cur.workspace.clone(),
+                cwd: cur.cwd.clone(),
                 running: cur.running,
                 loading: cur.loading,
                 status: cur.status.clone(),
@@ -989,8 +1012,9 @@ impl Actor {
                 self.reset_conversation();
                 self.emit_view();
             }
-            Command::Send(text) => self.send_prompt(text, Vec::new()),
-            Command::SendWithImages { text, images } => self.send_prompt(text, images),
+            Command::Send(text) => self.send_prompt(text, Vec::new(), Vec::new()),
+            Command::SendWithImages { text, images, files } => self.send_prompt(text, images, files),
+            Command::Api(call) => self.call_api(call),
             Command::Edit { index, text } => self.edit_message(index, text),
             Command::Retry => {
                 let last = self.transcript.items.iter().rposition(|i| i.kind == ItemKind::User);
@@ -1100,6 +1124,19 @@ impl Actor {
         });
     }
 
+    fn call_api(&mut self, call: Api) {
+        let Some(saved) = self.store.connection().cloned() else {
+            self.emit(Update::Api { call, result: Err("Not signed in".into()) });
+            return;
+        };
+        let profile = self.profile_for(self.cur.as_ref()).or_else(|| Some(self.agent.clone()).filter(|a| !a.is_empty()));
+        let (http, tx, gen) = (self.http.clone(), self.tx.clone(), self.gen);
+        tokio::spawn(async move {
+            let result = api_request(&http, saved, &call, profile, &tx, gen).await;
+            let _ = tx.send(Msg::Int(Internal::ApiDone { call, result }));
+        });
+    }
+
     fn fetch_file(&mut self, path: String, download: bool) {
         let Some(saved) = self.store.connection().cloned() else { return };
         let profile = self.profile_for(self.cur.as_ref());
@@ -1131,9 +1168,9 @@ impl Actor {
         }
     }
 
-    fn send_prompt(&mut self, text: String, images: Vec<Upload>) {
+    fn send_prompt(&mut self, text: String, images: Vec<Upload>, files: Vec<Upload>) {
         let text = text.trim().to_string();
-        if text.is_empty() && images.is_empty() {
+        if text.is_empty() && images.is_empty() && files.is_empty() {
             return;
         }
         if self.ws.is_none() || self.phase != Phase::Online {
@@ -1149,7 +1186,7 @@ impl Actor {
             return;
         }
         // A few commands are the app's own: they act on the conversation, not through it.
-        if images.is_empty() {
+        if images.is_empty() && files.is_empty() {
             let mut words = text.split_whitespace();
             match words.next() {
                 Some("/retry") => return self.on_command(Command::Retry),
@@ -1173,13 +1210,14 @@ impl Actor {
         }
         let shown = {
             let mut lines: Vec<String> = images.iter().map(|i| format!("[image: {}]", i.name)).collect();
+            lines.extend(files.iter().map(|f| format!("[file: {}]", f.name)));
             if !text.is_empty() {
                 lines.push(text.clone());
             }
             lines.join("\n")
         };
         let command = text.starts_with('/');
-        self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0, queued: false });
+        self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0, queued: false, files, refs: Vec::new() });
         if self.cur.is_none() {
             // A new chat exists on the gateway only from its first message.
             self.cur =
@@ -1281,6 +1319,8 @@ impl Actor {
             rewind: Some(Rewind { row_id, ordinal, deep: after > 0 }),
             tries: 0,
             queued: false,
+            files: Vec::new(),
+            refs: Vec::new(),
         });
         self.transcript.truncate_at(index);
         self.transcript.push_user(&text);
@@ -1332,7 +1372,17 @@ impl Actor {
             self.request("image.attach_bytes", params, Pending::Attach);
             return;
         }
-        if out.text.starts_with('/') && out.attachments.is_empty() && out.rewind.is_none() {
+        if let Some(file) = out.files.first() {
+            use base64::Engine as _;
+            let data_url = format!("data:{};base64,{}", mime_for(&file.name), base64::engine::general_purpose::STANDARD.encode(&file.bytes));
+            let mut params = json!({"session_id": live, "data_url": data_url, "name": file.name});
+            if let Some(profile) = &profile {
+                params["profile"] = json!(profile);
+            }
+            self.request("file.attach", params, Pending::AttachFile);
+            return;
+        }
+        if out.text.starts_with('/') && out.attachments.is_empty() && out.refs.is_empty() && out.rewind.is_none() {
             let command = out.text.trim_start_matches('/').to_string();
             let mut params = json!({"session_id": live, "command": command});
             if let Some(profile) = &profile {
@@ -1341,10 +1391,16 @@ impl Actor {
             self.request("slash.exec", params, Pending::Slash);
             return;
         }
+        // Staged files ride as `@file:` refs ahead of the words, as the desktop sends them.
+        let text = match (out.refs.is_empty(), out.text.is_empty()) {
+            (true, _) => out.text.clone(),
+            (false, true) => out.refs.join("\n"),
+            (false, false) => format!("{}\n\n{}", out.refs.join("\n"), out.text),
+        };
         let mut params = if self.legacy {
-            json!({"session_id": live, "text": out.text, "submission_id": uuid_v4()})
+            json!({"session_id": live, "text": text, "submission_id": uuid_v4()})
         } else {
-            json!({"session_id": live, "text": out.text, "input_id": uuid_v4()})
+            json!({"session_id": live, "text": text, "input_id": uuid_v4()})
         };
         if !out.attachments.is_empty() {
             params["attachments"] = Value::Array(out.attachments.clone());
@@ -1597,6 +1653,7 @@ impl Actor {
                     self.proceed();
                 }
             }
+            Internal::ApiDone { call, result } => self.emit(Update::Api { call, result }),
             Internal::Fetched { path, download, result } => match result {
                 Ok((mime, bytes)) => {
                     let name = crate::model::file_name(&path);
@@ -1794,6 +1851,7 @@ impl Actor {
                     }
                     if let Some(cwd) = payload.get("cwd").and_then(Value::as_str).filter(|c| !c.is_empty()) {
                         cur.workspace = workspace_label(cwd);
+                        cur.cwd = cwd.to_string();
                     }
                     if let Some(effort) = payload.get("reasoning_effort").and_then(Value::as_str) {
                         cur.reasoning = effort.to_string();
@@ -1951,6 +2009,26 @@ impl Actor {
                 self.proceed();
             }
             (Pending::Attach, Err(e)) => self.fail_outgoing(&format!("Could not upload the image: {}", e.message)),
+            (Pending::AttachFile, Ok(v)) => {
+                let reference = v.get("ref_text").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+                let reference = if !reference.is_empty() {
+                    reference
+                } else if !path.is_empty() {
+                    format!("@file:{path}")
+                } else {
+                    self.fail_outgoing("The gateway did not accept the file");
+                    return;
+                };
+                if let Some(out) = self.outgoing.as_mut() {
+                    if !out.files.is_empty() {
+                        out.files.remove(0);
+                    }
+                    out.refs.push(reference);
+                }
+                self.proceed();
+            }
+            (Pending::AttachFile, Err(e)) => self.fail_outgoing(&format!("Could not upload the file: {}", e.message)),
             (Pending::Submit, Ok(v)) => {
                 // A rewrite renumbers the surviving messages: keep their ids for the next rewind.
                 if let Some(ids) = v.get("survivor_user_row_ids").and_then(Value::as_array) {
@@ -2033,7 +2111,16 @@ impl Actor {
                 let message = field("message");
                 if kind == "send" && !message.is_empty() {
                     // The command expands into a prompt: send that.
-                    self.outgoing = Some(Outgoing { text: message, images: Vec::new(), attachments: Vec::new(), rewind: None, tries: 0, queued: false });
+                    self.outgoing = Some(Outgoing {
+                        text: message,
+                        images: Vec::new(),
+                        attachments: Vec::new(),
+                        rewind: None,
+                        tries: 0,
+                        queued: false,
+                        files: Vec::new(),
+                        refs: Vec::new(),
+                    });
                     self.proceed();
                     return;
                 }
@@ -2174,6 +2261,7 @@ impl Actor {
             title,
             model: if snapshot.model.is_empty() { self.default_model.clone() } else { snapshot.model.clone() },
             workspace: workspace_label(&snapshot.cwd),
+            cwd: snapshot.cwd.clone(),
             running: snapshot.running,
             loading: false,
             status: String::new(),
@@ -2354,6 +2442,63 @@ async fn list_all_profiles(
         .map(|m| m.iter().filter_map(|(k, n)| n.as_i64().map(|n| (k.clone(), n))).collect())
         .unwrap_or_default();
     Ok((parse_session_rows(&v), totals))
+}
+
+/// The type a staged file's data URL names, from its extension.
+fn mime_for(name: &str) -> &'static str {
+    match name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref() {
+        Some("md" | "markdown") => "text/markdown",
+        Some("txt" | "log") => "text/plain",
+        Some("csv") => "text/csv",
+        Some("json") => "application/json",
+        Some("pdf") => "application/pdf",
+        Some("html" | "htm") => "text/html",
+        Some("xml") => "application/xml",
+        Some("yaml" | "yml") => "application/yaml",
+        Some("zip") => "application/zip",
+        Some("docx") => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        Some("xlsx") => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        Some("pptx") => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("py" | "rs" | "js" | "ts" | "go" | "java" | "c" | "cpp" | "h" | "sh" | "toml" | "ini") => "text/plain",
+        _ => "application/octet-stream",
+    }
+}
+
+/// One [`Api`] call over HTTP.
+async fn api_request(
+    http: &reqwest::Client,
+    mut saved: Saved,
+    call: &Api,
+    profile: Option<String>,
+    tx: &UnboundedSender<Msg>,
+    gen: u64,
+) -> Result<Value, String> {
+    ensure_fresh(http, &mut saved, tx, gen, false).await.map_err(|e| e.message().to_string())?;
+    let (method, path, body) = crate::api::route(call, profile.as_deref());
+    let url = format!("{}{path}", saved.url);
+    let mut request = match method {
+        crate::api::Method::Get => http.get(url),
+        crate::api::Method::Post => http.post(url),
+        crate::api::Method::Put => http.put(url),
+        crate::api::Method::Delete => http.delete(url),
+    };
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    match saved.bearer() {
+        Some(bearer) if saved.mode == AuthMode::Token => request = request.bearer_auth(bearer).header("X-Hermes-Session-Token", bearer),
+        Some(bearer) => request = request.bearer_auth(bearer),
+        None => {}
+    }
+    let resp = request.send().await.map_err(|e| format!("Could not reach the gateway: {e}"))?;
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(crate::api::refusal(status.as_u16(), &text));
+    }
+    Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
 }
 
 /// The most a file read for the phone may weigh.

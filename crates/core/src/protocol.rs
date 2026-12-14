@@ -153,6 +153,8 @@ pub struct Agent {
     pub is_default: bool,
     pub has_avatar: bool,
     pub chats: i64,
+    /// The profile's Hermes home on the gateway's machine (its memories, SOUL.md, config).
+    pub home: String,
 }
 
 pub fn agent_label(name: &str, display_name: &str) -> String {
@@ -182,6 +184,7 @@ pub fn parse_profiles(v: &Value) -> Vec<Agent> {
                         is_default: p.get("is_default").and_then(Value::as_bool).unwrap_or(name == "default"),
                         has_avatar: p.get("has_avatar").and_then(Value::as_bool).unwrap_or(false),
                         chats: 0,
+                        home: text(p, "path"),
                         name,
                     })
                 })

@@ -136,6 +136,29 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
     });
     app.on_open_gallery(|| with_ui(|ui| ui.open_gallery()));
     app.on_open_file(|path| with_ui(|ui| ui.open_file(&path)));
+    app.on_show_page(|page| with_ui(|ui| ui.show_page(page)));
+    app.on_load_skills(|| with_ui(|ui| ui.load_skills()));
+    app.on_filter_skills(|| with_ui(|ui| ui.filter_skills()));
+    app.on_toggle_skill(|name, on| with_ui(|ui| ui.toggle_skill(&name, on)));
+    app.on_open_skill(|name| with_ui(|ui| ui.open_skill(&name)));
+    app.on_new_skill(|| with_ui(|ui| ui.new_skill()));
+    app.on_load_memory(|tab| with_ui(|ui| ui.load_memory(tab)));
+    app.on_save_memory(|text| with_ui(|ui| ui.save_memory(&text)));
+    app.on_load_config(|| with_ui(|ui| ui.load_config()));
+    app.on_save_config(|text| with_ui(|ui| ui.save_config(&text)));
+    app.on_save_editor(|name, text| with_ui(|ui| ui.save_editor(&name, &text)));
+    app.on_fs_open(|path| with_ui(|ui| ui.fs_open(&path)));
+    app.on_fs_up(|| with_ui(|ui| ui.fs_up()));
+    app.on_fs_refresh(|| with_ui(|ui| ui.fs_refresh()));
+    app.on_edit_file(|path| with_ui(|ui| ui.edit_file(&path)));
+    app.on_attach_path(|path| with_ui(|ui| ui.attach_path(&path)));
+    app.on_copy_path(|path| with_ui(|ui| ui.copy_text(&path)));
+    app.on_rename_item(|kind, target, name| with_ui(|ui| ui.rename_item(kind, &target, &name)));
+    app.on_delete_item(|kind, target| with_ui(|ui| ui.delete_item(kind, &target)));
+    app.on_device_open(|path| with_ui(|ui| ui.device_open(&path)));
+    app.on_device_up(|| with_ui(|ui| ui.device_up()));
+    app.on_device_toggle(|path| with_ui(|ui| ui.device_toggle(&path)));
+    app.on_ask_files(|| with_ui(|ui| ui.ask_files()));
     app.on_download_file(|path| with_ui(|ui| ui.download_file(&path)));
     app.on_steer_queued(|id| with_ui(|ui| ui.steer_queued(&id)));
     app.on_cancel_queued(|id| with_ui(|ui| ui.cancel_queued(&id, false)));
@@ -246,6 +269,9 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
     app.set_overlay(0);
     app.set_probe_state(0);
     app.set_todos_open(false);
+    app.set_page(0);
+    app.set_files_open(false);
+    app.set_picker_tab(0);
     window.global::<Theme>().set_dark(true);
     window.global::<Tr>().set_zh(false);
     let updates = match scene {
@@ -311,6 +337,27 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         "effort" => app.set_overlay(8),
         "tasks" => app.set_todos_open(true),
+        "skills" | "memory" | "config" | "files-panel" | "editor" => {
+            with_ui(|ui| ui.demo_pages());
+            match scene {
+                "skills" => app.set_page(1),
+                "memory" => app.set_page(2),
+                "config" => app.set_page(3),
+                "files-panel" => app.set_files_open(true),
+                _ => with_ui(|ui| {
+                    ui.open_skill("rust-ci");
+                    ui.apply(Update::Api {
+                        call: hermes_core::Api::SkillRead { name: "rust-ci".into() },
+                        result: Ok(serde_json::json!({"name": "rust-ci", "path": "~/.hermes/skills/coding/rust-ci/SKILL.md", "content": "---\nname: rust-ci\ndescription: Build and test a Rust workspace in GitHub Actions without building locally.\n---\n\n# Rust CI\n\n1. Push the branch.\n2. Watch `gh run list` until the run settles.\n3. Read failing job logs with `gh api …/jobs/<id>/logs`.\n"})),
+                    });
+                }),
+            }
+        }
+        "device" => {
+            app.set_overlay(7);
+            app.set_picker_tab(1);
+            with_ui(|ui| ui.device_open(""));
+        }
         "preview" => with_ui(|ui| {
             let path = "/home/ubuntu/.hermes/reports/apify-factory-feasibility-2026-12-11.md";
             ui.open_file(path);

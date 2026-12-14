@@ -2,12 +2,13 @@
 
 mod compose;
 mod files;
+mod pages;
 mod status;
 
 use crate::transcript::{self, Cache, Context};
 use crate::{
-    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, GalleryEntry, ModelEntry, ProviderEntry, QueueEntry, Row,
-    SessionEntry, Theme, TodoEntry, Tr,
+    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, FsEntry, GalleryEntry, ModelEntry, ProviderEntry,
+    QueueEntry, Row, SessionEntry, SkillEntry, Theme, TodoEntry, Tr,
 };
 use hermes_core::protocol::{model_label, Agent, Completion};
 use hermes_core::util::{age_label, host_label, now_secs};
@@ -114,6 +115,20 @@ pub struct Ui {
     queue: Rc<VecModel<QueueEntry>>,
     /// The file the open preview waits for.
     previewing: String,
+    // ---- the agent's pages and the right panel (see `pages.rs`) ----
+    skills: Rc<VecModel<SkillEntry>>,
+    skills_list: Vec<pages::Skill>,
+    fs_entries: Rc<VecModel<FsEntry>>,
+    fs_path: String,
+    fs_root: String,
+    /// The open conversation's working folder.
+    cwd: String,
+    editor_target: pages::EditorTarget,
+    // ---- the phone's own files in the attach picker ----
+    device_entries: Rc<VecModel<FsEntry>>,
+    device_path: std::path::PathBuf,
+    picked_files: Vec<std::path::PathBuf>,
+    files_timer: slint::Timer,
 }
 
 impl Ui {
@@ -167,6 +182,17 @@ impl Ui {
             todos: Rc::new(VecModel::default()),
             queue: Rc::new(VecModel::default()),
             previewing: String::new(),
+            skills: Rc::new(VecModel::default()),
+            skills_list: Vec::new(),
+            fs_entries: Rc::new(VecModel::default()),
+            fs_path: String::new(),
+            fs_root: String::new(),
+            cwd: String::new(),
+            editor_target: pages::EditorTarget::None,
+            device_entries: Rc::new(VecModel::default()),
+            device_path: std::path::PathBuf::new(),
+            picked_files: Vec::new(),
+            files_timer: slint::Timer::default(),
         };
         let app = window.global::<App>();
         app.set_rows(ModelRc::from(ui.rows.clone()));
@@ -182,6 +208,9 @@ impl Ui {
         app.set_efforts(ModelRc::from(ui.efforts.clone()));
         app.set_todos(ModelRc::from(ui.todos.clone()));
         app.set_queue(ModelRc::from(ui.queue.clone()));
+        app.set_skills(ModelRc::from(ui.skills.clone()));
+        app.set_fs_entries(ModelRc::from(ui.fs_entries.clone()));
+        app.set_device_entries(ModelRc::from(ui.device_entries.clone()));
         app.set_app_version(env!("CARGO_PKG_VERSION").into());
         ui
     }
@@ -487,6 +516,15 @@ impl Ui {
             Update::Session(view) => {
                 let changed = self.session_id != view.id;
                 self.session_id = view.id.clone();
+                if self.cwd != view.cwd {
+                    self.cwd = view.cwd.clone();
+                    // The panel follows the conversation to its folder.
+                    self.fs_path.clear();
+                    self.fs_entries.set_vec(Vec::new());
+                    if app.get_files_open() {
+                        self.fs_refresh();
+                    }
+                }
                 app.set_session_id(view.id.as_str().into());
                 app.set_session_title(view.title.as_str().into());
                 app.set_model_label(model_label(&view.model).into());
@@ -606,6 +644,7 @@ impl Ui {
             }
             Update::Completions { text, items, replace_from } => self.show_completions(text, items, replace_from),
             Update::Prefill(text) => self.prefill(&text),
+            Update::Api { call, result } => self.api_answered(call, result),
             Update::File { path, name, mime, bytes, download } => self.file_arrived(path, name, mime, bytes, download),
             Update::Todos(todos) => self.show_todos(todos),
             Update::Queue(queue) => self.show_queue(queue),

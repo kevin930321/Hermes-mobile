@@ -2,7 +2,7 @@
 // 6 chat surface · 8 floating · 9 panel), states derived from ink steps, one brand gesture.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, TableLine, AgentEntry } from "state.slint";
+import { App, Row, SessionEntry, TableLine, AgentEntry, FsEntry } from "state.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.text;
@@ -949,5 +949,179 @@ export component TranscriptRow inherits Rectangle {
         width: 1px;
         height: root.height;
         background: Theme.ink-10;
+    }
+}
+
+// An on/off switch in the Portal's brand ink.
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.on ? Theme.brand : Theme.ink-14;
+    opacity: root.enabled ? 1 : 0.5;
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: #ffffff;
+        animate x {
+            duration: 120ms;
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.toggled(!root.on);
+        }
+    }
+}
+
+// A text file being edited: monospaced, wrapped, the caret kept in view.
+export component CodeEditor inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <bool> mono: true;
+    in property <bool> read-only: false;
+    public function take-focus() {
+        input.focus();
+    }
+    clip: true;
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: max(input.preferred-height + 24px, self.height);
+        input := TextInput {
+            x: 14px;
+            y: 12px;
+            width: parent.width - 28px;
+            height: max(self.preferred-height, flick.height - 24px);
+            single-line: false;
+            wrap: word-wrap;
+            read-only: root.read-only;
+            font-family: root.mono ? Theme.mono : Theme.sans;
+            font-size: (root.mono ? 13px : 15px) * Theme.chat-scale;
+            color: Theme.text;
+            selection-background-color: Theme.brand;
+            selection-foreground-color: Theme.on-brand;
+            cursor-position-changed(point) => {
+                if (point.y + flick.content-y < 0px) {
+                    flick.content-y = -point.y;
+                } else if (point.y + 48px + flick.content-y > flick.height) {
+                    flick.content-y = min(0px, flick.height - point.y - 48px);
+                }
+            }
+        }
+    }
+}
+
+// One destination in the sidebar's rail.
+export component RailButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected: false;
+    callback tapped();
+    width: 52px;
+    height: 54px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 30px;
+                border-radius: 6px;
+                background: root.selected ? Theme.brand-selected : touch.pressed ? Theme.ink-7 : transparent;
+                Icon {
+                    source: root.icon;
+                    size: 18px;
+                    tint: root.selected ? Theme.text : Theme.text-3;
+                }
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.text : Theme.text-4;
+            font-size: 10px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
+// A folder or file row: in the workspace panel and in the attach picker.
+export component FileRow inherits Rectangle {
+    in property <FsEntry> entry;
+    in property <bool> selectable: false;
+    callback tapped();
+    callback held();
+    property <bool> was-held: false;
+    height: 44px;
+    border-radius: 6px;
+    background: root.entry.selected ? Theme.brand-selected : touch.pressed ? Theme.ink-5 : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.entry.is-dir ? @image-url("../assets/icons/folder.svg") : @image-url("../assets/icons/file-text.svg");
+                size: 15px;
+                tint: root.entry.is-dir ? Theme.brand-ink : Theme.text-3;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.entry.name;
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.entry.detail != "": Caption {
+            text: root.entry.detail;
+            font-size: 11px;
+        }
+        if root.selectable && root.entry.selected: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: @image-url("../assets/icons/check.svg");
+                size: 15px;
+                tint: Theme.brand-ink;
+            }
+        }
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.was-held = false;
+            }
+        }
+        clicked => {
+            if (!root.was-held) {
+                root.tapped();
+            }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 450ms;
+        running: touch.pressed;
+        triggered => {
+            if (touch.pressed && !root.was-held) {
+                root.was-held = true;
+                root.held();
+            }
+        }
     }
 }

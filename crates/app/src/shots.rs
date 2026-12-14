@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// The scenes, in the order they are rendered.
-pub const SCENES: [&str; 21] = [
+pub const SCENES: [&str; 27] = [
     "conversation",
     "work",
     "running",
@@ -30,6 +30,12 @@ pub const SCENES: [&str; 21] = [
     "tasks",
     "files",
     "preview",
+    "skills",
+    "memory",
+    "config",
+    "files-panel",
+    "editor",
+    "device",
 ];
 
 fn save(window: &AppWindow, path: &PathBuf) -> Result<(), String> {

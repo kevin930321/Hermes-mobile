@@ -42,6 +42,9 @@ launch attach         08-attach       10
 launch tasks          09-tasks        10
 launch files          10-files        10
 launch preview        11-preview      10
+launch skills         12-skills       10
+launch files-panel    13-files-panel  10
+launch device         14-device       10
 
 adb shell setprop debug.hermes.demo ""
 adb logcat -d > "$OUT/logcat-full.txt" || true

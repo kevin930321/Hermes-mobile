@@ -109,6 +109,9 @@ async fn serve(stream: tokio::net::TcpStream, seen: UnboundedSender<Value>, drop
                 )),
                 "session.detach" => Ok(json!({"detached": true})),
                 "image.attach_bytes" => Ok(json!({"attached": true, "path": "/srv/uploads/photo.jpg", "mime": "image/jpeg", "name": params["filename"]})),
+                "file.attach" => Ok(
+                    json!({"attached": true, "name": params["name"], "path": "/srv/uploads/notes.md", "ref_path": "uploads/notes.md", "ref_text": "@file:uploads/notes.md", "uploaded": true}),
+                ),
                 "slash.exec" => Ok(json!({"type": "exec", "output": format!("ran {}", params["command"].as_str().unwrap_or(""))})),
                 "complete.slash" => Ok(json!({"items": [{"text": "/compress", "display": "/compress", "meta": "Shrink the context"}], "replace_from": 0})),
                 "session.mutate" => {
@@ -369,18 +372,22 @@ async fn images_are_uploaded_then_submitted_with_the_prompt() {
     h.engine.send(Command::SendWithImages {
         text: "What is this?".into(),
         images: vec![hermes_core::engine::Upload { name: "photo.jpg".into(), bytes: vec![1, 2, 3] }],
+        files: vec![hermes_core::engine::Upload { name: "notes.md".into(), bytes: b"# hi".to_vec() }],
     });
     h.request("session.create").await;
     let attach = h.request("image.attach_bytes").await;
     assert_eq!(attach["params"]["content_base64"], "AQID");
     assert_eq!(attach["params"]["filename"], "photo.jpg");
+    let file = h.request("file.attach").await;
+    assert_eq!(file["params"]["name"], "notes.md");
+    assert_eq!(file["params"]["data_url"], "data:text/markdown;base64,IyBoaQ==");
     let submit = h.request("prompt.submit").await;
-    assert_eq!(submit["params"]["text"], "What is this?");
+    assert_eq!(submit["params"]["text"], "@file:uploads/notes.md\n\nWhat is this?");
     assert_eq!(submit["params"]["attachments"], json!([{"path": "/srv/uploads/photo.jpg", "mime": "image/jpeg"}]));
     let items = h.update("the prompt with its image", |u| matches!(u, Update::Items(items) if !items.is_empty())).await;
     let Update::Items(items) = items else { unreachable!() };
     assert_eq!(items[0].text, "What is this?");
-    assert_eq!(items[0].attachments, vec!["image:photo.jpg".to_string()]);
+    assert_eq!(items[0].attachments, vec!["image:photo.jpg".to_string(), "file:notes.md".to_string()]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

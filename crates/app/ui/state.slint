@@ -91,6 +91,28 @@ export struct AttachmentEntry {
     id: string,
     thumb: image,
     has-thumb: bool,
+    // A file that is not a photo: shown by its name.
+    is-file: bool,
+    name: string,
+}
+
+// One skill of the agent. `header` is set on the first skill of its category.
+export struct SkillEntry {
+    name: string,
+    description: string,
+    category: string,
+    enabled: bool,
+    provenance: string,
+    header: string,
+}
+
+// One entry of a folder: on the gateway's machine (the workspace) or on the phone.
+export struct FsEntry {
+    name: string,
+    path: string,
+    is-dir: bool,
+    detail: string,
+    selected: bool,
 }
 
 export struct CompletionEntry {
@@ -132,6 +154,62 @@ export global App {
     in-out property <bool> drawer: false;
     // 0 none · 1 model picker · 2 chat actions · 3 rename · 4 delete confirmation · 5 settings
     in-out property <int> overlay: 0;
+    // The main area: 0 the conversation · 1 skills · 2 memory · 3 config.yaml
+    in-out property <int> page: 0;
+    // The right panel: the workspace's files.
+    in-out property <bool> files-open: false;
+    // What a rename / delete dialog and the item sheet act on: 0 a chat · 1 a workspace file ·
+    // 2 a skill · 3 a new folder (rename dialog asks its name)
+    in-out property <int> dialog-kind: 0;
+    in-out property <bool> target-dir: false;
+    in-out property <bool> target-enabled: false;
+
+    // ---- skills ----
+    in property <[SkillEntry]> skills;
+    // 0 loading · 1 ready · 2 failed
+    in property <int> skills-state: 0;
+    in property <string> skills-message;
+    in property <int> skills-on;
+    in-out property <string> skills-query;
+
+    // ---- memory and identity files ----
+    in-out property <int> memory-tab: 0;
+    in-out property <string> memory-text;
+    in property <int> memory-state: 0;
+    in property <string> memory-message;
+    in property <string> memory-path;
+
+    // ---- config.yaml ----
+    in-out property <string> config-text;
+    in property <int> config-state: 0;
+    in property <string> config-message;
+    in property <string> config-path;
+
+    // ---- the editor sheet (overlay 12) ----
+    in-out property <string> editor-text;
+    in property <string> editor-title;
+    in property <string> editor-subtitle;
+    in-out property <string> editor-name;
+    in property <bool> editor-naming: false;
+    in property <bool> editor-busy: false;
+
+    // ---- the workspace's files ----
+    in property <string> fs-name;
+    in property <string> fs-path;
+    in property <[FsEntry]> fs-entries;
+    in property <int> fs-state: 0;
+    in property <string> fs-message;
+    in property <bool> fs-can-up: false;
+    in property <bool> preview-editable: false;
+
+    // ---- the phone's own files, in the attach picker ----
+    in-out property <int> picker-tab: 0;
+    in property <string> device-path;
+    in property <[FsEntry]> device-entries;
+    // 0 loading · 1 ready · 2 needs access · 3 failed
+    in property <int> device-state: 0;
+    in property <string> device-message;
+    in property <bool> device-can-up: false;
 
     // ---- sign-in ----
     in-out property <string> url;
@@ -271,6 +349,29 @@ export global App {
     callback toggle(string);
     callback select-agent(string);
     callback open-file(string);
+    callback show-page(int);
+    callback load-skills();
+    callback filter-skills();
+    callback toggle-skill(string, bool);
+    callback open-skill(string);
+    callback new-skill();
+    callback load-memory(int);
+    callback save-memory(string);
+    callback load-config();
+    callback save-config(string);
+    callback save-editor(string, string);
+    callback fs-open(string);
+    callback fs-up();
+    callback fs-refresh();
+    callback edit-file(string);
+    callback attach-path(string);
+    callback copy-path(string);
+    callback rename-item(int, string, string);
+    callback delete-item(int, string);
+    callback device-open(string);
+    callback device-up();
+    callback device-toggle(string);
+    callback ask-files();
     callback download-file(string);
     callback steer-queued(string);
     callback cancel-queued(string);
