@@ -1148,6 +1148,7 @@ impl Actor {
             }
             lines.join("\n")
         };
+        let command = text.starts_with('/');
         self.outgoing = Some(Outgoing { text, images, attachments: Vec::new(), rewind: None, tries: 0, queued: false });
         if self.cur.is_none() {
             // A new chat exists on the gateway only from its first message.
@@ -1196,7 +1197,7 @@ impl Actor {
             return;
         }
         // While a turn runs the gateway queues the prompt: it shows up when its turn starts.
-        let busy = self.cur.as_ref().map(|c| c.running && !c.live_id.is_empty()).unwrap_or(false) && !text.starts_with('/');
+        let busy = self.cur.as_ref().map(|c| c.running && !c.live_id.is_empty()).unwrap_or(false) && !command;
         if busy {
             if let Some(out) = self.outgoing.as_mut() {
                 out.queued = true;
