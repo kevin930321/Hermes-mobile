@@ -219,9 +219,17 @@ component CodeBox inherits Rectangle {
 }
 
 // A spinner: the loader glyph turning once a second, only while it is shown.
-component Spinner inherits Icon {
-    source: @image-url("../assets/icons/loader-circle.svg");
-    transform-rotation: (animation-tick() / 1ms) * 0.36deg;
+component Spinner inherits Rectangle {
+    in property <color> tint: Theme.brand-ink;
+    in property <length> size: 14px;
+    width: root.size;
+    height: root.size;
+    Icon {
+        source: @image-url("../assets/icons/loader-circle.svg");
+        size: root.size;
+        tint: root.tint;
+        transform-rotation: (animation-tick() / 1ms) * 0.36deg;
+    }
 }
 
 // A disclosure row in the transcript: a tool call or the model's reasoning. Whether it is open
@@ -382,6 +390,9 @@ component TableGrid inherits Rectangle {
     clip: true;
     height: flick.height;
     flick := Flickable {
+        // Sized by the row, never by the grid inside it: that would size the row from the
+        // width shared out from the row's own width.
+        width: parent.width;
         height: grid.preferred-height;
         content-width: root.grid-width;
         interactive: root.grid-width > self.width + 1px;
