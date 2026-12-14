@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn ages() {
-        let now = 1_000_000.0;
+        let now = 1_800_000_000.0;
         assert_eq!(age_label(now - 5.0, now), "NOW");
         assert_eq!(age_label(now - 600.0, now), "10M");
         assert_eq!(age_label(now - 7200.0, now), "2H");

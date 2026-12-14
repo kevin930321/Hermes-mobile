@@ -188,7 +188,7 @@ export component AppWindow inherits Window {
     property <bool> search-open: false;
 
     public function scroll-to-bottom() {
-        flick.viewport-y = min(0px, flick.height - flick.viewport-height);
+        flick.content-y = min(0px, flick.height - flick.content-height);
         App.at-bottom = true;
     }
 
@@ -334,7 +334,7 @@ export component AppWindow inherits Window {
                                         font-size: 11px;
                                     }
                                     for line in App.rows: TranscriptRow {
-                                        row: line;
+                                        line: line;
                                     }
                                     // The working row under a running turn: full ink, quieted as a whole.
                                     if App.running: HorizontalLayout {
@@ -360,7 +360,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 flicked => {
-                                    App.at-bottom = self.viewport-y < self.height - self.viewport-height + 64px;
+                                    App.at-bottom = self.content-y < self.height - self.content-height + 64px;
                                 }
                             }
 
@@ -573,13 +573,13 @@ export component AppWindow inherits Window {
                                             y: 0px;
                                             width: parent.width - 6px;
                                             height: min(max(input.preferred-height, 24px), 132px);
-                                            viewport-width: self.width;
-                                            viewport-height: max(self.height, input.preferred-height);
+                                            content-width: self.width;
+                                            content-height: max(self.height, input.preferred-height);
                                             input := TextInput {
                                                 x: 0px;
                                                 y: 0px;
                                                 width: editor.width;
-                                                height: editor.viewport-height;
+                                                height: editor.content-height;
                                                 text <=> App.draft;
                                                 single-line: false;
                                                 wrap: word-wrap;
@@ -588,10 +588,10 @@ export component AppWindow inherits Window {
                                                 selection-background-color: Theme.brand;
                                                 selection-foreground-color: Theme.on-brand;
                                                 cursor-position-changed(position) => {
-                                                    if (position.y + editor.viewport-y < 0px) {
-                                                        editor.viewport-y = -position.y;
-                                                    } else if (position.y + editor.viewport-y > editor.height - 24px) {
-                                                        editor.viewport-y = editor.height - position.y - 24px;
+                                                    if (position.y + editor.content-y < 0px) {
+                                                        editor.content-y = -position.y;
+                                                    } else if (position.y + editor.content-y > editor.height - 24px) {
+                                                        editor.content-y = editor.height - position.y - 24px;
                                                     }
                                                 }
                                             }
@@ -668,7 +668,7 @@ export component AppWindow inherits Window {
                                                     if (App.draft != "") {
                                                         App.send(App.draft);
                                                         App.draft = "";
-                                                        editor.viewport-y = 0px;
+                                                        editor.content-y = 0px;
                                                     }
                                                 }
                                             }

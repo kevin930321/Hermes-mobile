@@ -219,8 +219,8 @@ component CodeBox inherits Rectangle {
         // Tables keep their columns: they scroll sideways instead of wrapping.
         if !root.wrap: Flickable {
             height: table.preferred-height;
-            viewport-width: max(self.width, table.preferred-width);
-            viewport-height: table.preferred-height;
+            content-width: max(self.width, table.preferred-width);
+            content-height: table.preferred-height;
             table := Text {
                 text: root.code;
                 font-family: Theme.mono;
@@ -299,14 +299,14 @@ component Disclosure inherits Rectangle {
 
 // One row of the conversation.
 export component TranscriptRow inherits Rectangle {
-    in property <Row> row;
+    in property <Row> line;
     VerticalLayout {
-        padding-top: root.row.gap * 1px;
+        padding-top: root.line.gap * 1px;
         padding-left: Theme.inset;
         padding-right: Theme.inset;
 
         // The person's message: the conversation fill, 6px, hugging its text on the trailing side.
-        if root.row.kind == 0: HorizontalLayout {
+        if root.line.kind == 0: HorizontalLayout {
             alignment: end;
             padding-left: 28px;
             Rectangle {
@@ -317,7 +317,7 @@ export component TranscriptRow inherits Rectangle {
                     padding-left: 12px;
                     padding-right: 12px;
                     Text {
-                        text: root.row.text;
+                        text: root.line.text;
                         color: Theme.text;
                         font-size: Theme.chat-size;
                         wrap: word-wrap;
@@ -326,8 +326,8 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 1: StyledText {
-            text: root.row.rich;
+        if root.line.kind == 1: StyledText {
+            text: root.line.rich;
             default-color: Theme.text;
             default-font-size: Theme.chat-size;
             link-color: Theme.brand-ink;
@@ -336,25 +336,25 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 2: Text {
-            text: root.row.text;
+        if root.line.kind == 2: Text {
+            text: root.line.text;
             color: Theme.text;
-            font-size: (root.row.level <= 1 ? 20px : root.row.level == 2 ? 17px : 15px) * Theme.chat-scale;
+            font-size: (root.line.level <= 1 ? 20px : root.line.level == 2 ? 17px : 15px) * Theme.chat-scale;
             font-weight: 600;
             wrap: word-wrap;
         }
 
-        if root.row.kind == 3: CodeBox {
-            lang: root.row.aux;
-            code: root.row.text;
+        if root.line.kind == 3: CodeBox {
+            lang: root.line.aux;
+            code: root.line.text;
         }
 
-        if root.row.kind == 4: HorizontalLayout {
-            padding-left: root.row.level * 16px;
+        if root.line.kind == 4: HorizontalLayout {
+            padding-left: root.line.level * 16px;
             spacing: 8px;
             Text {
                 width: 22px * Theme.chat-scale;
-                text: root.row.aux;
+                text: root.line.aux;
                 color: Theme.text-3;
                 font-size: Theme.chat-size;
                 horizontal-alignment: right;
@@ -362,7 +362,7 @@ export component TranscriptRow inherits Rectangle {
             }
             StyledText {
                 horizontal-stretch: 1;
-                text: root.row.rich;
+                text: root.line.rich;
                 default-color: Theme.text;
                 default-font-size: Theme.chat-size;
                 link-color: Theme.brand-ink;
@@ -372,7 +372,7 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 5: HorizontalLayout {
+        if root.line.kind == 5: HorizontalLayout {
             spacing: 12px;
             Rectangle {
                 width: 2px;
@@ -380,7 +380,7 @@ export component TranscriptRow inherits Rectangle {
             }
             StyledText {
                 horizontal-stretch: 1;
-                text: root.row.rich;
+                text: root.line.rich;
                 default-color: Theme.text-2;
                 default-font-size: Theme.chat-size;
                 link-color: Theme.brand-ink;
@@ -390,28 +390,28 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 6: Rectangle {
+        if root.line.kind == 6: Rectangle {
             height: 1px;
             background: Theme.ink-10;
         }
 
-        if root.row.kind == 7: Disclosure {
-            icon: root.row.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : root.row.level == 0 ? @image-url("../assets/icons/loader-circle.svg") : @image-url("../assets/icons/wrench.svg");
-            title: root.row.text;
-            detail: root.row.aux;
-            body: root.row.extra;
-            status: root.row.level;
+        if root.line.kind == 7: Disclosure {
+            icon: root.line.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : root.line.level == 0 ? @image-url("../assets/icons/loader-circle.svg") : @image-url("../assets/icons/wrench.svg");
+            title: root.line.text;
+            detail: root.line.aux;
+            body: root.line.extra;
+            status: root.line.level;
         }
 
-        if root.row.kind == 8: Disclosure {
+        if root.line.kind == 8: Disclosure {
             icon: @image-url("../assets/icons/brain.svg");
             title: Tr.thinking;
             detail: "";
-            body: root.row.text;
-            status: root.row.busy ? 0 : 1;
+            body: root.line.text;
+            status: root.line.busy ? 0 : 1;
         }
 
-        if root.row.kind == 9: HorizontalLayout {
+        if root.line.kind == 9: HorizontalLayout {
             spacing: 10px;
             VerticalLayout {
                 alignment: center;
@@ -422,7 +422,7 @@ export component TranscriptRow inherits Rectangle {
                 }
             }
             Caption {
-                text: root.row.text;
+                text: root.line.text;
                 font-size: 11px;
                 overflow: elide;
             }
@@ -436,7 +436,7 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 10: Rectangle {
+        if root.line.kind == 10: Rectangle {
             border-radius: 6px;
             border-width: 1px;
             border-color: Theme.danger-stroke;
@@ -453,7 +453,7 @@ export component TranscriptRow inherits Rectangle {
                 }
                 Text {
                     horizontal-stretch: 1;
-                    text: root.row.text;
+                    text: root.line.text;
                     color: Theme.danger-ink;
                     font-size: Theme.chat-size;
                     wrap: word-wrap;
@@ -461,8 +461,8 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
-        if root.row.kind == 11: CodeBox {
-            code: root.row.text;
+        if root.line.kind == 11: CodeBox {
+            code: root.line.text;
             wrap: false;
         }
     }
