@@ -153,3 +153,37 @@ jobs:
           name: emulator
           path: emulator-out
           if-no-files-found: warn
+
+  # Screens from both jobs on a `screenshots` branch, so they can be browsed on GitHub.
+  publish-screens:
+    name: Publish screenshots
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ui, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - name: Push to the screenshots branch
+        run: |
+          mkdir -p out/host out/device
+          cp in/screenshots/*.png out/host/ 2>/dev/null || true
+          cp in/emulator/*.png in/emulator/logcat-app.txt out/device/ 2>/dev/null || true
+          cd out
+          {
+            echo "# Screens from ${GITHUB_SHA::7}"
+            echo
+            echo "## Rendered on the CI host"
+            for f in host/*.png; do [ -e "$f" ] && echo "<img src=\"$f\" width=\"260\">"; done
+            echo
+            echo "## Captured from the Android emulator"
+            for f in device/*.png; do [ -e "$f" ] && echo "<img src=\"$f\" width=\"260\">"; done
+          } > README.md
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screens from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
