@@ -1,0 +1,469 @@
+// Small building blocks in the Portal language: radius by role (2 chip · 3 control · 4 card ·
+// 6 chat surface · 8 floating · 9 panel), states derived from ink steps, one brand gesture.
+
+import { Theme, Tr } from "theme.slint";
+import { App, Row, SessionEntry } from "state.slint";
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    in property <length> size: 18px;
+    width: size;
+    height: size;
+    image-fit: contain;
+    colorize: tint;
+}
+
+// A 34px chrome tile on the band, inside a 44px touch target.
+export component Tile inherits Rectangle {
+    in property <image> icon;
+    callback tapped();
+    width: 40px;
+    height: 44px;
+    Rectangle {
+        width: 34px;
+        height: 34px;
+        border-radius: 3px;
+        background: touch.pressed ? Theme.chrome-pressed : Theme.chrome;
+        Icon {
+            source: root.icon;
+            tint: Theme.text-2;
+            size: 18px;
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
+// tone: 0 brand · 1 neutral · 2 danger tint · 3 danger solid
+export component Btn inherits Rectangle {
+    in property <string> label;
+    in property <int> tone: 0;
+    in property <bool> enabled: true;
+    callback tapped();
+    height: Theme.touch;
+    min-width: 72px;
+    horizontal-stretch: 1;
+    border-radius: 3px;
+    opacity: root.enabled ? 1.0 : 0.4;
+    background: root.tone == 0 ? (touch.pressed ? Theme.brand-pressed : Theme.brand) : root.tone == 2 ? (touch.pressed ? #a22a2033 : Theme.danger-fill) : root.tone == 3 ? Theme.danger : (touch.pressed ? Theme.ink-10 : Theme.ink-5);
+    border-width: root.tone == 2 ? 1px : 0px;
+    border-color: Theme.danger-stroke;
+    Text {
+        width: parent.width - 16px;
+        text: root.label;
+        color: root.tone == 0 || root.tone == 3 ? Theme.on-brand : root.tone == 2 ? Theme.danger-ink : Theme.text;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.tapped();
+        }
+    }
+}
+
+// A one-line text field. Never under 16px: the design's floor for touch fields.
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> mono: false;
+    callback accepted();
+    callback edited();
+    public function take-focus() {
+        input.focus();
+    }
+    height: Theme.touch;
+    horizontal-stretch: 1;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.brand-ink : Theme.stroke-field;
+    background: Theme.field;
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: root.placeholder;
+        visible: input.text == "";
+        color: Theme.text-4;
+        font-size: 16px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        font-size: 16px;
+        font-family: root.mono ? Theme.mono : Theme.sans;
+        color: Theme.text;
+        input-type: root.input-type;
+        selection-background-color: Theme.brand;
+        selection-foreground-color: Theme.on-brand;
+        accepted => {
+            root.accepted();
+        }
+        edited => {
+            root.edited();
+        }
+    }
+}
+
+// A mono caption: section labels, ages, statuses.
+export component Caption inherits Text {
+    font-family: Theme.mono;
+    font-size: 12px;
+    letter-spacing: 0.7px;
+    color: Theme.text-4;
+    vertical-alignment: center;
+}
+
+// One chat in the sidebar: a dot, the title, its age. Hold it for its actions.
+export component SessionRow inherits Rectangle {
+    in property <SessionEntry> entry;
+    in property <bool> selected: false;
+    in property <bool> strong: false;
+    callback tapped();
+    callback held();
+    property <bool> was-held: false;
+    height: Theme.touch;
+    border-radius: 6px;
+    background: root.selected ? Theme.ink-5 : touch.pressed ? Theme.ink-4 : transparent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5px;
+                height: 5px;
+                border-radius: 2.5px;
+                background: root.entry.running ? Theme.pending : root.selected || root.strong ? Theme.text : Theme.text-4;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.entry.title;
+            color: root.selected || root.strong ? Theme.text : Theme.text-4;
+            font-size: 14px;
+            font-weight: root.strong ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Caption {
+            text: root.entry.age;
+            font-size: 11px;
+        }
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.was-held = false;
+            }
+        }
+        clicked => {
+            if (!root.was-held) {
+                root.tapped();
+            }
+            root.was-held = false;
+        }
+    }
+    Timer {
+        interval: 450ms;
+        running: touch.pressed;
+        triggered => {
+            if (touch.pressed && !root.was-held) {
+                root.was-held = true;
+                root.held();
+            }
+        }
+    }
+}
+
+component CodeBox inherits Rectangle {
+    in property <string> lang;
+    in property <string> code;
+    in property <bool> wrap: true;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.ink-10;
+    background: Theme.ink-4;
+    clip: true;
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        if root.lang != "": Caption {
+            text: root.lang;
+            font-size: 11px;
+            horizontal-alignment: left;
+        }
+        if root.wrap: Text {
+            text: root.code;
+            font-family: Theme.mono;
+            font-size: 12.5px * Theme.chat-scale;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        // Tables keep their columns: they scroll sideways instead of wrapping.
+        if !root.wrap: Flickable {
+            height: table.preferred-height;
+            viewport-width: max(self.width, table.preferred-width);
+            viewport-height: table.preferred-height;
+            table := Text {
+                text: root.code;
+                font-family: Theme.mono;
+                font-size: 12.5px * Theme.chat-scale;
+                color: Theme.text;
+                wrap: no-wrap;
+            }
+        }
+    }
+}
+
+// A disclosure row in the transcript: a tool call or the model's reasoning.
+component Disclosure inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+    in property <string> body;
+    // 0 running · 1 done · 2 failed
+    in property <int> status: 1;
+    property <bool> open: false;
+    VerticalLayout {
+        spacing: 6px;
+        header := Rectangle {
+            height: 30px;
+            border-radius: 3px;
+            background: header-touch.pressed ? Theme.ink-5 : transparent;
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.icon;
+                        size: 14px;
+                        tint: root.status == 2 ? Theme.danger-ink : root.status == 0 ? Theme.brand-ink : Theme.text-4;
+                    }
+                }
+                Text {
+                    text: root.title;
+                    font-size: 13px * Theme.chat-scale;
+                    color: root.status == 2 ? Theme.danger-ink : Theme.text-2;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.detail;
+                    font-family: Theme.mono;
+                    font-size: 11.5px * Theme.chat-scale;
+                    color: Theme.text-4;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        visible: root.body != "";
+                        source: root.open ? @image-url("../assets/icons/chevron-down.svg") : @image-url("../assets/icons/chevron-right.svg");
+                        size: 14px;
+                        tint: Theme.text-4;
+                    }
+                }
+            }
+            header-touch := TouchArea {
+                clicked => {
+                    if (root.body != "") {
+                        root.open = !root.open;
+                    }
+                }
+            }
+        }
+        if root.open && root.body != "": CodeBox {
+            code: root.body;
+        }
+    }
+}
+
+// One row of the conversation.
+export component TranscriptRow inherits Rectangle {
+    in property <Row> row;
+    VerticalLayout {
+        padding-top: root.row.gap * 1px;
+        padding-left: Theme.inset;
+        padding-right: Theme.inset;
+
+        // The person's message: the conversation fill, 6px, hugging its text on the trailing side.
+        if root.row.kind == 0: HorizontalLayout {
+            alignment: end;
+            padding-left: 28px;
+            Rectangle {
+                border-radius: 6px;
+                background: Theme.bubble;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text {
+                        text: root.row.text;
+                        color: Theme.text;
+                        font-size: Theme.chat-size;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        if root.row.kind == 1: StyledText {
+            text: root.row.rich;
+            default-color: Theme.text;
+            default-font-size: Theme.chat-size;
+            link-color: Theme.brand-ink;
+            link-clicked(url) => {
+                App.open-link(url);
+            }
+        }
+
+        if root.row.kind == 2: Text {
+            text: root.row.text;
+            color: Theme.text;
+            font-size: (root.row.level <= 1 ? 20px : root.row.level == 2 ? 17px : 15px) * Theme.chat-scale;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+
+        if root.row.kind == 3: CodeBox {
+            lang: root.row.aux;
+            code: root.row.text;
+        }
+
+        if root.row.kind == 4: HorizontalLayout {
+            padding-left: root.row.level * 16px;
+            spacing: 8px;
+            Text {
+                width: 22px * Theme.chat-scale;
+                text: root.row.aux;
+                color: Theme.text-3;
+                font-size: Theme.chat-size;
+                horizontal-alignment: right;
+                vertical-alignment: top;
+            }
+            StyledText {
+                horizontal-stretch: 1;
+                text: root.row.rich;
+                default-color: Theme.text;
+                default-font-size: Theme.chat-size;
+                link-color: Theme.brand-ink;
+                link-clicked(url) => {
+                    App.open-link(url);
+                }
+            }
+        }
+
+        if root.row.kind == 5: HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                width: 2px;
+                background: Theme.ink-20;
+            }
+            StyledText {
+                horizontal-stretch: 1;
+                text: root.row.rich;
+                default-color: Theme.text-2;
+                default-font-size: Theme.chat-size;
+                link-color: Theme.brand-ink;
+                link-clicked(url) => {
+                    App.open-link(url);
+                }
+            }
+        }
+
+        if root.row.kind == 6: Rectangle {
+            height: 1px;
+            background: Theme.ink-10;
+        }
+
+        if root.row.kind == 7: Disclosure {
+            icon: root.row.level == 2 ? @image-url("../assets/icons/circle-alert.svg") : root.row.level == 0 ? @image-url("../assets/icons/loader-circle.svg") : @image-url("../assets/icons/wrench.svg");
+            title: root.row.text;
+            detail: root.row.aux;
+            body: root.row.extra;
+            status: root.row.level;
+        }
+
+        if root.row.kind == 8: Disclosure {
+            icon: @image-url("../assets/icons/brain.svg");
+            title: Tr.thinking;
+            detail: "";
+            body: root.row.text;
+            status: root.row.busy ? 0 : 1;
+        }
+
+        if root.row.kind == 9: HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
+                }
+            }
+            Caption {
+                text: root.row.text;
+                font-size: 11px;
+                overflow: elide;
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
+                }
+            }
+        }
+
+        if root.row.kind == 10: Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.danger-stroke;
+            background: Theme.danger-fill;
+            HorizontalLayout {
+                padding: 10px;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                Icon {
+                    source: @image-url("../assets/icons/circle-alert.svg");
+                    size: 16px;
+                    tint: Theme.danger-ink;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.row.text;
+                    color: Theme.danger-ink;
+                    font-size: Theme.chat-size;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if root.row.kind == 11: CodeBox {
+            code: root.row.text;
+            wrap: false;
+        }
+    }
+}

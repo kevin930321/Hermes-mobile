@@ -1,0 +1,149 @@
+// What the Rust side and the interface share: view models and the `App` global that carries
+// state down and intents up. Rust owns every `in` property; the interface owns navigation.
+
+export struct SessionEntry {
+    id: string,
+    title: string,
+    age: string,
+    pinned: bool,
+    running: bool,
+}
+
+// One transcript row. A reply is cut into several (one per Markdown block).
+//  kind: 0 user bubble · 1 paragraph · 2 heading · 3 code · 4 list item · 5 quote · 6 rule
+//        7 tool call · 8 thinking · 9 notice · 10 error · 11 table
+export struct Row {
+    kind: int,
+    // Plain text: the user's message, a heading, code, a tool's title, a notice.
+    text: string,
+    // Inline-formatted text of a paragraph, list item or quote.
+    rich: styled-text,
+    // Code language · list marker · tool arguments.
+    aux: string,
+    // A tool's output.
+    extra: string,
+    // Heading level · list depth · tool status (0 running, 1 done, 2 failed).
+    level: int,
+    // Space above the row, in px.
+    gap: int,
+    // Still being written by the live turn.
+    busy: bool,
+}
+
+export struct ModelEntry {
+    header: bool,
+    label: string,
+    provider: string,
+    model: string,
+    current: bool,
+}
+
+export struct ProviderEntry {
+    name: string,
+    label: string,
+    password: bool,
+}
+
+// tone: 0 brand · 1 neutral · 2 danger
+export struct ChoiceEntry {
+    id: string,
+    label: string,
+    tone: int,
+}
+
+export global App {
+    // ---- navigation (owned by the interface) ----
+    // 0 starting · 1 sign-in · 2 workspace
+    in-out property <int> screen: 0;
+    in-out property <bool> drawer: false;
+    // 0 none · 1 model picker · 2 chat actions · 3 rename · 4 delete confirmation · 5 settings
+    in-out property <int> overlay: 0;
+
+    // ---- sign-in ----
+    in-out property <string> url;
+    in-out property <string> username;
+    in-out property <string> password;
+    in-out property <string> token;
+    in-out property <bool> show-token: false;
+    // 0 ask for the address · 1 checking it · 2 choose how to sign in
+    in property <int> probe-state: 0;
+    in property <bool> auth-required: true;
+    in property <bool> token-auth: false;
+    in property <[ProviderEntry]> providers;
+    in property <bool> has-password-provider: false;
+    in property <string> password-provider;
+    in property <bool> signin-busy: false;
+    in property <bool> browser-wait: false;
+    in property <string> signin-error;
+
+    // ---- workspace ----
+    // 0 signed out · 1 connecting · 2 online · 3 reconnecting
+    in property <int> phase: 0;
+    in property <string> host;
+    in property <string> user;
+    in property <string> server-version;
+    in property <string> app-version;
+    in property <[SessionEntry]> pinned;
+    in property <[SessionEntry]> sessions;
+    in property <int> session-count: 0;
+    in property <string> session-id;
+    in property <string> session-title;
+    in property <bool> session-pinned: false;
+    in property <string> model-label;
+    in property <string> workspace;
+    in property <string> status;
+    in property <bool> running: false;
+    in property <bool> loading: false;
+    // False for a new chat nothing was sent to yet.
+    in property <bool> has-session: false;
+    in property <int> omitted: 0;
+    in property <[Row]> rows;
+    in property <[ModelEntry]> models;
+    in-out property <string> draft;
+    in-out property <string> query;
+    in-out property <bool> at-bottom: true;
+
+    // ---- a question from the agent ----
+    // 0 none · 1 approval · 2 clarify
+    in property <int> prompt-kind: 0;
+    in property <string> prompt-title;
+    in property <string> prompt-body;
+    in property <[ChoiceEntry]> prompt-choices;
+    in-out property <string> prompt-answer;
+
+    // ---- the chat the action sheet is about ----
+    in-out property <string> target-id;
+    in-out property <string> target-title;
+    in-out property <bool> target-pinned;
+    in-out property <string> rename-text;
+
+    in property <string> toast;
+    // Which of the launch artworks is behind the window.
+    in property <int> artwork: 0;
+
+    // ---- intents ----
+    callback probe(string);
+    callback reset-probe();
+    callback sign-in-password();
+    callback sign-in-token();
+    callback sign-in-browser(string);
+    callback cancel-sign-in();
+    callback sign-out();
+    callback new-chat();
+    callback open-session(string);
+    callback send(string);
+    callback stop();
+    callback search(string);
+    callback refresh();
+    callback load-models();
+    callback pick-model(string, string);
+    callback approve(string);
+    callback clarify(string);
+    callback rename-chat(string, string);
+    callback delete-chat(string);
+    callback pin-chat(string, bool);
+    callback set-dark(bool);
+    callback set-chat-scale(float);
+    callback set-zh(bool);
+    callback open-link(string);
+}

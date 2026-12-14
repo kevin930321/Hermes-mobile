@@ -1,0 +1,5 @@
+/target
+/shots
+/emulator-out
+*.apk
+.env

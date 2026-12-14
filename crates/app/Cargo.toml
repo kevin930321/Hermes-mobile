@@ -1,0 +1,69 @@
+[package]
+name = "hermes-mobile"
+description = "Hermes Mobile: a native Android client for Hermes Agent, in pure Rust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[lib]
+name = "hermes_mobile"
+# cdylib: what the Android NativeActivity loads. rlib: what the host binary links.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "hermes-mobile"
+path = "src/main.rs"
+
+[dependencies]
+hermes-core = { path = "../core" }
+# The Android backend feature is safe to enable everywhere; it only compiles for Android.
+slint = { version = "1.18", features = ["backend-android-activity-06"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[build-dependencies]
+slint-build = "1.18"
+
+# ---- Android packaging (cargo-apk) ------------------------------------------------------------
+
+[package.metadata.android]
+package = "io.github.kevin930321.hermesmobile"
+apk_name = "hermes-mobile"
+build_targets = ["aarch64-linux-android"]
+resources = "res"
+
+[package.metadata.android.sdk]
+# API 26 is the oldest release the Slint Android backend supports.
+min_sdk_version = 26
+target_sdk_version = 35
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.ACCESS_NETWORK_STATE"
+
+[package.metadata.android.application]
+label = "Hermes"
+icon = "@mipmap/ic_launcher"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar"
+
+[package.metadata.android.application.activity]
+label = "Hermes"
+launch_mode = "singleTask"
+orientation = "unspecified"
+config_changes = "orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
+
+# Release builds are signed with the repository's debug key so that every CI build installs
+# over the previous one. It is NOT a secret and must not be used for store distribution.
+[package.metadata.android.signing.release]
+path = "../../android/debug.keystore"
+keystore_password = "android"

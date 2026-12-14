@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Install the APK on the running emulator and start it for real.
+#   1. With no demo switch: the app must reach its sign-in screen and stay alive.
+#   2. With `debug.hermes.demo` set: each canned scene is started and captured from the device.
+# Screens and the app's log go to ./emulator-out for the workflow to upload.
+set -uo pipefail
+
+APK="${1:?usage: emulator-smoke.sh <apk>}"
+PKG=io.github.kevin930321.hermesmobile
+ACTIVITY="$PKG/android.app.NativeActivity"
+OUT=emulator-out
+mkdir -p "$OUT"
+status=0
+
+adb wait-for-device
+adb logcat -c || true
+adb install -r "$APK" || { echo "::error::The APK did not install"; exit 1; }
+
+launch() { # <scene or empty> <name> <seconds>
+  adb shell am force-stop "$PKG" || true
+  adb shell setprop debug.hermes.demo "$1"
+  adb shell am start -W -n "$ACTIVITY" >/dev/null
+  sleep "$3"
+  if adb shell pidof "$PKG" >/dev/null; then
+    echo "ok: $2 is running"
+  else
+    echo "::error::The app is not running after starting ($2)"
+    status=1
+  fi
+  adb exec-out screencap -p > "$OUT/$2.png" || true
+}
+
+launch ""             01-live-start   20
+launch conversation   02-conversation 12
+launch drawer         03-drawer       10
+launch new            04-new-chat     10
+launch signin         05-sign-in      10
+launch light          06-light        10
+
+adb shell setprop debug.hermes.demo ""
+adb logcat -d > "$OUT/logcat-full.txt" || true
+grep -E "RustStdoutStderr|slint|hermes|AndroidRuntime|DEBUG|libc|FATAL|$PKG" "$OUT/logcat-full.txt" > "$OUT/logcat-app.txt" || true
+tail -60 "$OUT/logcat-app.txt" || true
+
+if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at" "$OUT/logcat-app.txt"; then
+  echo "::error::The app crashed or panicked; see emulator-out/logcat-app.txt"
+  status=1
+fi
+ls -la "$OUT"
+exit $status

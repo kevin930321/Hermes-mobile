@@ -1,0 +1,142 @@
+// Design tokens of the Hermes "Portal" design language, flattened from the desktop app's
+// `apps/desktop/src/app/redesign/tokens/*.css` (raw.css, color.css, type.css, shape.css) for its
+// compact width class. Every colour below is the result of the corresponding `color-mix()`
+// formula; nothing here is invented.
+
+export global Theme {
+    in-out property <bool> dark: true;
+    // The desktop app's "Chat Text Size": conversation text only, 110% by default.
+    in-out property <float> chat-scale: 1.1;
+
+    // Surfaces: canvas -> veiled stage -> cards. Depth is ink layers and hairlines, not shadows.
+    out property <color> canvas: dark ? #0a0a1a : #e2e2e2;
+    out property <color> stage: dark ? #0e0e23f0 : #fafafaf5;
+    out property <color> stage-new: dark ? #0e0e23e2 : #ffffffcc;
+    out property <color> stage-solid: dark ? #0d0d23 : #f9f9f9;
+    out property <color> sidebar: dark ? #06061f : #fefefe;
+    out property <color> composer: dark ? #171730 : #ffffff;
+    out property <color> chrome: dark ? #12122db1 : #ffffff66;
+    out property <color> chrome-pressed: dark ? #21214dc8 : #1717191a;
+    out property <color> elevated: dark ? #0d0d1e : #ffffff;
+    out property <color> floating: dark ? #202033 : #ffffff;
+    out property <color> card: dark ? #080817a5 : #0000000d;
+    out property <color> scrim: dark ? #00000080 : #00000033;
+    out property <color> bubble: dark ? #f2f2f20d : #17171905;
+
+    // The ink ladder: one base colour at fixed alphas.
+    out property <color> text: dark ? #f2f2f2 : #171719;
+    out property <color> text-2: dark ? #f2f2f2b2 : #171719cc;
+    out property <color> text-3: dark ? #f2f2f2a3 : #171719b8;
+    out property <color> text-4: dark ? #f2f2f299 : #171719a3;
+    out property <color> text-chrome: dark ? #f2f2f266 : #1717197a;
+    out property <color> ink-2: dark ? #f2f2f205 : #17171905;
+    out property <color> ink-4: dark ? #f2f2f20a : #1717190a;
+    out property <color> ink-5: dark ? #f2f2f20d : #1717190d;
+    out property <color> ink-7: dark ? #f2f2f212 : #17171912;
+    out property <color> ink-10: dark ? #f2f2f21a : #1717191a;
+    out property <color> ink-14: dark ? #f2f2f224 : #17171924;
+    out property <color> ink-20: dark ? #f2f2f233 : #17171933;
+    out property <color> ink-28: dark ? #f2f2f247 : #17171947;
+    out property <color> ink-90: dark ? #f2f2f2e6 : #171719e6;
+    out property <color> stroke-field: dark ? #f2f2f23d : #17171952;
+    out property <color> field: dark ? #f2f2f20a : #17171905;
+
+    // The one brand gesture: #0000F2 fills; the lighter ink carries thin marks on navy.
+    out property <color> brand: #0000f2;
+    out property <color> brand-pressed: #0000c2;
+    out property <color> brand-ink: dark ? #8585ff : #0000f2;
+    out property <color> on-brand: #f2f2f2;
+    out property <color> brand-selected: dark ? #0000f240 : #0000f21f;
+    out property <color> spectrum-red: #aa1515;
+    out property <color> spectrum-yellow: #ddd61c;
+
+    out property <color> danger: #a22a20;
+    out property <color> danger-ink: dark ? #ff7373 : #a22a20;
+    out property <color> danger-fill: #a22a2014;
+    out property <color> danger-stroke: #a22a2080;
+    out property <color> online: dark ? #00f27999 : #0f6d4a;
+    out property <color> pending: #f27900;
+    out property <color> done: #00f27980;
+
+    // Display for names, sans for everything else, mono for paths, ids and code.
+    out property <string> display: "Oswald";
+    out property <string> sans: "HM Sans";
+    out property <string> mono: "JetBrains Mono";
+
+    out property <length> chat-size: 14px * chat-scale;
+    out property <length> chat-meta: 12px * chat-scale;
+    out property <length> touch: 44px;
+    out property <length> inset: 16px;
+}
+
+// Interface text. The desktop app ships its own catalogue; these are the handful of strings
+// the mobile shell needs, in English and Traditional Chinese.
+export global Tr {
+    in-out property <bool> zh: false;
+    out property <string> new-chat: zh ? "新對話" : "New chat";
+    out property <string> pinned: zh ? "已釘選" : "Pinned";
+    out property <string> chats: zh ? "對話" : "Chats";
+    out property <string> search: zh ? "搜尋對話" : "Search chats";
+    out property <string> no-chats: zh ? "還沒有對話" : "No conversations yet";
+    out property <string> no-results: zh ? "找不到符合的對話" : "No matching conversations";
+    out property <string> placeholder: zh ? "想做些什麼？" : "What are we building?";
+    out property <string> placeholder-new: zh ? "從一個目標開始" : "Start with a goal";
+    out property <string> send: zh ? "送出" : "Send";
+    out property <string> stop: zh ? "停止" : "Stop";
+    out property <string> working: zh ? "處理中" : "Working";
+    out property <string> thinking: zh ? "思考過程" : "Thinking";
+    out property <string> connected: zh ? "已連線" : "CONNECTED";
+    out property <string> connecting: zh ? "連線中" : "CONNECTING";
+    out property <string> reconnecting: zh ? "重新連線中" : "RECONNECTING";
+    out property <string> model: zh ? "模型" : "Model";
+    out property <string> settings: zh ? "設定" : "Settings";
+    out property <string> appearance: zh ? "外觀" : "Appearance";
+    out property <string> theme: zh ? "色彩模式" : "Color mode";
+    out property <string> dark: zh ? "深色" : "Dark";
+    out property <string> light: zh ? "淺色" : "Light";
+    out property <string> chat-text-size: zh ? "對話文字大小" : "Chat text size";
+    out property <string> language: zh ? "語言" : "Language";
+    out property <string> connection: zh ? "連線" : "Connection";
+    out property <string> gateway: zh ? "Gateway" : "Gateway";
+    out property <string> signed-in-as: zh ? "登入身分" : "Signed in as";
+    out property <string> version: zh ? "版本" : "Version";
+    out property <string> sign-out: zh ? "登出" : "Sign out";
+    out property <string> about: zh ? "關於" : "About";
+    out property <string> about-body: zh
+        ? "Hermes Mobile 是 Hermes Agent 的非官方 Android 原生客戶端，以純 Rust 撰寫。介面沿用 Hermes Desktop 的 Portal 設計語言與素材（MIT，© Nous Research）。"
+        : "Hermes Mobile is an unofficial native Android client for Hermes Agent, written in pure Rust. Its interface follows Hermes Desktop's Portal design language and uses its artwork (MIT, © Nous Research).";
+    out property <string> rename: zh ? "重新命名" : "Rename";
+    out property <string> pin: zh ? "釘選" : "Pin";
+    out property <string> unpin: zh ? "取消釘選" : "Unpin";
+    out property <string> delete-label: zh ? "刪除" : "Delete";
+    out property <string> delete-confirm: zh ? "刪除這個對話？此動作無法復原。" : "Delete this conversation? This cannot be undone.";
+    out property <string> cancel: zh ? "取消" : "Cancel";
+    out property <string> save: zh ? "儲存" : "Save";
+    out property <string> gateway-address: zh ? "Gateway 位址" : "Gateway address";
+    out property <string> gateway-hint: zh ? "例如 192.168.1.20:9120 或 https://hermes.example.com" : "e.g. 192.168.1.20:9120 or https://hermes.example.com";
+    out property <string> continue-label: zh ? "繼續" : "Continue";
+    out property <string> username: zh ? "使用者名稱" : "Username";
+    out property <string> password: zh ? "密碼" : "Password";
+    out property <string> sign-in: zh ? "登入" : "Sign in";
+    out property <string> continue-with: zh ? "使用瀏覽器登入：" : "Continue in browser with ";
+    out property <string> session-token: zh ? "Session token" : "Session token";
+    out property <string> use-token: zh ? "改用 session token" : "Use a session token instead";
+    out property <string> connect: zh ? "連線" : "Connect";
+    out property <string> change-gateway: zh ? "更換 Gateway" : "Change gateway";
+    out property <string> waiting-browser: zh ? "請在瀏覽器完成登入…" : "Finish signing in in your browser…";
+    out property <string> signin-help: zh
+        ? "在執行 Hermes 的電腦上啟用 Webapp：\nhermes webapp password --username admin\nhermes webapp --host 0.0.0.0 --no-open"
+        : "Turn the Webapp on where Hermes runs:\nhermes webapp password --username admin\nhermes webapp --host 0.0.0.0 --no-open";
+    out property <string> no-gate: zh ? "這個 Gateway 不需要登入。" : "This gateway does not require a sign-in.";
+    out property <string> allow-once: zh ? "允許一次" : "Allow once";
+    out property <string> allow-session: zh ? "本次對話皆允許" : "Allow for this session";
+    out property <string> allow-always: zh ? "一律允許" : "Always allow";
+    out property <string> deny: zh ? "拒絕" : "Deny";
+    out property <string> approval: zh ? "需要你的核准" : "Approval needed";
+    out property <string> question: zh ? "Hermes 想確認" : "Hermes is asking";
+    out property <string> answer: zh ? "輸入回覆" : "Type an answer";
+    out property <string> earlier: zh ? "較早的訊息未載入" : "Earlier messages are not loaded";
+    out property <string> opening: zh ? "載入對話中…" : "Opening conversation…";
+    out property <string> output: zh ? "輸出" : "Output";
+    out property <string> copy: zh ? "複製" : "Copy";
+}

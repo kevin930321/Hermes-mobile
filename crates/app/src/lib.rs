@@ -1,0 +1,292 @@
+//! Hermes Mobile: the interface (Slint, `ui/*.slint`) wired to the client engine
+//! (`hermes-core`). On Android the system loads this library and calls [`android_main`]; on a
+//! desktop host the `hermes-mobile` binary calls [`run`], which is how the interface is
+//! developed and how CI renders its screenshots.
+
+slint::include_modules!();
+
+mod bridge;
+mod platform;
+#[cfg(not(target_os = "android"))]
+pub mod shots;
+
+use bridge::Ui;
+use hermes_core::auth::{Probe, Provider};
+use hermes_core::{demo, Command, Engine, Phase, Settings, Update};
+use slint::ComponentHandle;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+thread_local! {
+    /// The interface state, owned by the UI thread.
+    static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
+}
+
+fn with_ui(f: impl FnOnce(&mut Ui)) {
+    UI.with(|cell| {
+        if let Some(ui) = cell.borrow_mut().as_mut() {
+            f(ui);
+        }
+    });
+}
+
+fn install_ui(window: &AppWindow, engine: Option<Engine>) {
+    UI.with(|cell| *cell.borrow_mut() = Some(Ui::new(window, engine)));
+}
+
+/// Connect the interface's intents to engine commands. Without an engine (demo scenes) the
+/// intents that need one do nothing; the purely visual ones still work.
+fn wire(window: &AppWindow, engine: Option<Engine>) {
+    let send: Rc<dyn Fn(Command)> = Rc::new(move |command| {
+        if let Some(engine) = &engine {
+            engine.send(command);
+        }
+    });
+    let app = window.global::<App>();
+    let weak = window.as_weak();
+
+    app.on_probe({
+        let (send, weak) = (send.clone(), weak.clone());
+        move |url| {
+            if let Some(window) = weak.upgrade() {
+                let app = window.global::<App>();
+                app.set_signin_error("".into());
+                app.set_probe_state(1);
+            }
+            send(Command::Probe { url: url.to_string() });
+        }
+    });
+    app.on_reset_probe({
+        let weak = weak.clone();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                let app = window.global::<App>();
+                app.set_probe_state(0);
+                app.set_signin_error("".into());
+                app.set_show_token(false);
+                app.set_browser_wait(false);
+            }
+        }
+    });
+    app.on_sign_in_password({
+        let (send, weak) = (send.clone(), weak.clone());
+        move || {
+            let Some(window) = weak.upgrade() else { return };
+            let app = window.global::<App>();
+            app.set_signin_error("".into());
+            send(Command::SignInPassword {
+                url: app.get_url().to_string(),
+                provider: app.get_password_provider().to_string(),
+                username: app.get_username().trim().to_string(),
+                password: app.get_password().to_string(),
+            });
+        }
+    });
+    app.on_sign_in_token({
+        let (send, weak) = (send.clone(), weak.clone());
+        move || {
+            let Some(window) = weak.upgrade() else { return };
+            let app = window.global::<App>();
+            app.set_signin_error("".into());
+            send(Command::SignInToken { url: app.get_url().to_string(), token: app.get_token().to_string() });
+        }
+    });
+    app.on_sign_in_browser({
+        let (send, weak) = (send.clone(), weak.clone());
+        move |provider| {
+            let Some(window) = weak.upgrade() else { return };
+            let app = window.global::<App>();
+            app.set_signin_error("".into());
+            send(Command::SignInBrowser { url: app.get_url().to_string(), provider: provider.to_string() });
+        }
+    });
+    app.on_cancel_sign_in({
+        let send = send.clone();
+        move || send(Command::CancelSignIn)
+    });
+    app.on_sign_out({
+        let (send, weak) = (send.clone(), weak.clone());
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window.global::<App>().set_probe_state(0);
+            }
+            send(Command::SignOut);
+        }
+    });
+    app.on_new_chat({
+        let send = send.clone();
+        move || send(Command::NewSession)
+    });
+    app.on_open_session({
+        let send = send.clone();
+        move |id| send(Command::OpenSession(id.to_string()))
+    });
+    app.on_send({
+        let send = send.clone();
+        move |text| {
+            send(Command::Send(text.to_string()));
+            with_ui(|ui| ui.follow(true));
+        }
+    });
+    app.on_stop({
+        let send = send.clone();
+        move || send(Command::Interrupt)
+    });
+    app.on_search({
+        let send = send.clone();
+        move |query| send(Command::Search(query.trim().to_string()))
+    });
+    app.on_refresh({
+        let send = send.clone();
+        move || {
+            send(Command::Reconnect);
+            send(Command::RefreshSessions);
+        }
+    });
+    app.on_load_models({
+        let send = send.clone();
+        move || send(Command::LoadModels)
+    });
+    app.on_pick_model({
+        let send = send.clone();
+        move |provider, model| send(Command::SetModel { provider: provider.to_string(), model: model.to_string() })
+    });
+    app.on_approve({
+        let send = send.clone();
+        move |choice| send(Command::Approve { choice: choice.to_string() })
+    });
+    app.on_clarify({
+        let send = send.clone();
+        move |answer| send(Command::Clarify { answer: answer.to_string() })
+    });
+    app.on_rename_chat({
+        let send = send.clone();
+        move |id, title| send(Command::Rename { id: id.to_string(), title: title.to_string() })
+    });
+    app.on_delete_chat({
+        let send = send.clone();
+        move |id| send(Command::Delete { id: id.to_string() })
+    });
+    app.on_pin_chat({
+        let send = send.clone();
+        move |id, pinned| send(Command::Pin { id: id.to_string(), pinned })
+    });
+    app.on_set_dark({
+        let (send, weak) = (send.clone(), weak.clone());
+        move |dark| {
+            if let Some(window) = weak.upgrade() {
+                window.global::<Theme>().set_dark(dark);
+            }
+            send(Command::SetTheme(if dark { "dark" } else { "light" }.to_string()));
+        }
+    });
+    app.on_set_chat_scale({
+        let (send, weak) = (send.clone(), weak.clone());
+        move |scale| {
+            // Steps of 5%, within the range the conversation stays readable in.
+            let scale = ((scale * 20.0).round() / 20.0).clamp(0.8, 1.6);
+            if let Some(window) = weak.upgrade() {
+                window.global::<Theme>().set_chat_scale(scale);
+            }
+            send(Command::SetChatScale(scale));
+        }
+    });
+    app.on_set_zh({
+        let (send, weak) = (send.clone(), weak.clone());
+        move |zh| {
+            if let Some(window) = weak.upgrade() {
+                window.global::<Tr>().set_zh(zh);
+            }
+            with_ui(|ui| ui.language_changed());
+            send(Command::SetLanguage(if zh { "zh-TW" } else { "en" }.to_string()));
+        }
+    });
+    app.on_open_link(|url| {
+        // Only web links leave the app; anything else in a reply stays text.
+        if url.starts_with("https://") || url.starts_with("http://") {
+            let _ = platform::open_url(&url);
+        }
+    });
+}
+
+/// Put a canned screen on the window (screenshots, the emulator job, design work).
+pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
+    let app = window.global::<App>();
+    app.set_drawer(false);
+    app.set_overlay(0);
+    app.set_probe_state(0);
+    window.global::<Theme>().set_dark(true);
+    window.global::<Tr>().set_zh(false);
+    let updates = match scene {
+        "signin" => vec![
+            Update::Phase(Phase::SignedOut),
+            Update::Probe(Ok(Probe {
+                base_url: "http://192.168.1.20:9120".into(),
+                auth_required: true,
+                providers: vec![
+                    Provider { name: "basic".into(), display_name: "Username and password".into(), password: true },
+                    Provider { name: "nous".into(), display_name: "Nous Research".into(), password: false },
+                ],
+                token_auth: true,
+                version: "1.0.3".into(),
+            })),
+        ],
+        "address" => vec![Update::Phase(Phase::SignedOut)],
+        "new" => demo::new_chat(),
+        "approval" => demo::approval(),
+        "running" => demo::conversation(true),
+        _ => demo::conversation(false),
+    };
+    with_ui(|ui| {
+        ui.apply(Update::Settings(Settings::default()));
+        for update in updates {
+            ui.apply(update);
+        }
+    });
+    match scene {
+        "drawer" => app.set_drawer(true),
+        "models" => app.set_overlay(1),
+        "actions" => {
+            app.set_target_id("s-now".into());
+            app.set_target_title("Outline the 3 key milestones for the Q4 desktop workspace launch".into());
+            app.set_overlay(2);
+        }
+        "settings" => app.set_overlay(5),
+        "light" => window.global::<Theme>().set_dark(false),
+        "zh" => {
+            window.global::<Tr>().set_zh(true);
+            with_ui(|ui| ui.language_changed());
+        }
+        _ => {}
+    }
+}
+
+/// Create the window and run until it closes.
+pub fn run() -> Result<(), slint::PlatformError> {
+    let window = AppWindow::new()?;
+    let scene = platform::demo_scene();
+    if !scene.is_empty() {
+        install_ui(&window, None);
+        wire(&window, None);
+        show_scene(&window, &scene);
+        return window.run();
+    }
+    // The interface state exists before the engine starts, so its very first updates land.
+    install_ui(&window, None);
+    let engine = Engine::start(platform::data_dir(), |update| {
+        let _ = slint::invoke_from_event_loop(move || with_ui(|ui| ui.apply(update)));
+    });
+    with_ui(|ui| ui.set_engine(engine.clone()));
+    wire(&window, Some(engine));
+    window.run()
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: slint::android::AndroidApp) {
+    platform::set_app(app.clone());
+    slint::android::init(app).expect("the Android backend starts");
+    if let Err(error) = run() {
+        eprintln!("hermes-mobile: {error}");
+    }
+}

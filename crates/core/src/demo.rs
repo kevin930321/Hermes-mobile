@@ -1,0 +1,145 @@
+//! A canned conversation for screenshots and UI checks: the same [`Update`]s a live gateway
+//! would produce, built through the real reducer so the demo cannot drift from the product.
+
+use crate::engine::{Phase, SessionView, Update};
+use crate::model::Transcript;
+use crate::protocol::{Prompt, ProviderModels, SessionRow};
+use crate::util::now_secs;
+use serde_json::json;
+
+fn row(id: &str, title: &str, age_days: f64, pinned: bool, running: bool) -> SessionRow {
+    SessionRow {
+        id: id.into(),
+        title: title.into(),
+        preview: String::new(),
+        last_active: now_secs() - age_days * 86_400.0,
+        message_count: 12,
+        running,
+        pinned,
+        source: "gui".into(),
+    }
+}
+
+pub fn sessions() -> Vec<SessionRow> {
+    vec![
+        row("s-pin-1", "Q4 launch plan for Portal", 16.0, true, false),
+        row("s-pin-2", "Weekly investor update draft", 17.0, true, false),
+        row("s-now", "Outline the 3 key milestones for the Q4 desktop workspace launch", 0.0, false, false),
+        row("s-2", "Hiring loop: staff designer", 19.0, false, false),
+        row("s-3", "把部署腳本改寫成 Rust", 2.0, false, true),
+        row("s-4", "Fix flaky gateway reconnect test", 3.2, false, false),
+        row("s-5", "Summarise the design review notes", 5.0, false, false),
+        row("s-6", "Draft the release notes for 1.0.3", 9.0, false, false),
+    ]
+}
+
+pub fn models() -> Update {
+    Update::Models {
+        providers: vec![
+            ProviderModels {
+                slug: "anthropic".into(),
+                name: "Anthropic".into(),
+                current: true,
+                models: vec!["claude-sonnet-4.5".into(), "claude-opus-4.5".into(), "claude-haiku-4.5".into()],
+            },
+            ProviderModels {
+                slug: "openrouter".into(),
+                name: "OpenRouter".into(),
+                current: false,
+                models: vec!["deepseek/deepseek-v4-flash".into(), "google/gemini-3-pro".into()],
+            },
+        ],
+        model: "claude-sonnet-4.5".into(),
+        provider: "anthropic".into(),
+    }
+}
+
+const REPLY: &str = "Here are the three milestones for the Q4 desktop workspace launch:\n\n1. **Unified navigation & splits** – Consolidate destinations into the global rail with right-click split panes and keyboard shortcuts (`⌘K`, `⌘B`, `⌘⇧S`).\n2. **Per-agent workspace & projects** – Sync sidebar projects with `projects.db` so folder-backed chats automatically inherit Git, file tools, and agent settings.\n3. **Classic recovery & parity** – Keep one-toggle recovery to Classic under **Settings → Appearance → Advanced** with zero data migration risk.";
+
+const FOLLOW_UP: &str = "The launch checklist lives in the repo:\n\n```bash\ncat docs/launch/q4-checklist.md | head -20\n```\n\n## Risks\n\n- Migration of pinned chats\n- 中文輸入法在 composer 的相容性\n\n| Area | Owner | Status |\n|---|---|---|\n| Rail | Mika | Done |\n| Splits | Jo | In review |";
+
+/// The conversation screen: a finished turn, a tool call, and a second reply with rich blocks.
+pub fn conversation(running: bool) -> Vec<Update> {
+    let mut t = Transcript::new();
+    t.push_user("Outline the 3 key milestones for the Q4 desktop workspace launch.");
+    t.apply_event("message.start", &json!({}));
+    t.apply_event("message.delta", &json!({"text": REPLY}));
+    t.apply_event("message.complete", &json!({"status": "complete"}));
+    t.push_user("Where is the checklist?");
+    t.apply_event("message.start", &json!({}));
+    t.apply_event("reasoning.delta", &json!({"text": "The checklist is tracked under docs/launch; read it before answering."}));
+    t.apply_event("tool.start", &json!({"tool_id": "t1", "name": "read_file", "context": "docs/launch/q4-checklist.md"}));
+    t.apply_event(
+        "tool.complete",
+        &json!({"tool_id": "t1", "name": "read_file", "result_text": "# Q4 checklist\n- [x] Rail\n- [ ] Splits\n- [ ] Recovery toggle", "duration_s": 0.2}),
+    );
+    t.apply_event("message.delta", &json!({"text": FOLLOW_UP}));
+    if running {
+        t.apply_event("tool.start", &json!({"tool_id": "t2", "name": "run_command", "context": "git log --oneline -5"}));
+    } else {
+        t.apply_event("message.complete", &json!({"status": "complete"}));
+    }
+    vec![
+        Update::Phase(Phase::Online),
+        Update::Connection { url: "http://hermes.local:9120".into(), user: "admin".into(), version: "1.0.3".into() },
+        Update::Sessions(sessions()),
+        models(),
+        Update::Session(SessionView {
+            id: "s-now".into(),
+            title: "Outline the 3 key milestones for the Q4 desktop workspace launch".into(),
+            model: "claude-sonnet-4.5".into(),
+            workspace: "m1".into(),
+            running,
+            loading: false,
+            status: if running { "Running git log…".into() } else { String::new() },
+            omitted: 0,
+        }),
+        Update::Items(t.items),
+        Update::Prompt(None),
+    ]
+}
+
+/// A new chat: nothing sent yet.
+pub fn new_chat() -> Vec<Update> {
+    vec![
+        Update::Phase(Phase::Online),
+        Update::Connection { url: "http://hermes.local:9120".into(), user: "admin".into(), version: "1.0.3".into() },
+        Update::Sessions(sessions()),
+        models(),
+        Update::Session(SessionView { model: "claude-sonnet-4.5".into(), workspace: "m1".into(), ..Default::default() }),
+        Update::Items(Vec::new()),
+        Update::Prompt(None),
+    ]
+}
+
+/// The conversation with the agent waiting on an approval.
+pub fn approval() -> Vec<Update> {
+    let mut updates = conversation(true);
+    updates.push(Update::Prompt(Some(Prompt {
+        clarify: false,
+        prompt_id: "p1".into(),
+        generation: 1,
+        title: "Remove the stale build output before packaging".into(),
+        body: "rm -rf target/release/apk".into(),
+        choices: vec!["once".into(), "session".into(), "always".into(), "deny".into()],
+        request_id: None,
+    })));
+    updates
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ItemKind;
+
+    #[test]
+    fn demo_conversation_is_well_formed() {
+        let updates = conversation(false);
+        let items = updates.iter().find_map(|u| if let Update::Items(items) = u { Some(items.clone()) } else { None }).unwrap();
+        let kinds: Vec<ItemKind> = items.iter().map(|i| i.kind).collect();
+        assert_eq!(kinds, vec![ItemKind::User, ItemKind::Assistant, ItemKind::User, ItemKind::Thinking, ItemKind::Tool, ItemKind::Assistant]);
+        assert!(items.iter().all(|i| !i.streaming));
+        assert!(new_chat().iter().any(|u| matches!(u, Update::Items(items) if items.is_empty())));
+        assert!(matches!(approval().last(), Some(Update::Prompt(Some(_)))));
+    }
+}
