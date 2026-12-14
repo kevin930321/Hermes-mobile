@@ -138,6 +138,7 @@ pub fn conversation(running: bool) -> Vec<Update> {
             status: if running { "Running git log…".into() } else { String::new() },
             omitted: 0,
             reasoning: "medium".into(),
+            cwd: "/home/ubuntu/workspace/m1".into(),
         }),
         Update::Items(t.items),
         Update::Prompt(None),
