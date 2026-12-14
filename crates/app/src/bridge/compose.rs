@@ -1,71 +1,47 @@
-//! Composing a message: photos to attach, `/` command suggestions, editing an earlier message,
-//! copying, the reasoning level, and saying a turn finished while the app is not on screen.
+//! Composing a message: files to attach (picked in the system's file manager), `/` command
+//! suggestions, editing an earlier message, copying, the reasoning menu, and saying a turn
+//! finished while the app is not on screen.
 
 use super::Ui;
-use crate::{platform, App, AttachmentEntry, CompletionEntry, EffortEntry, GalleryEntry, Tr};
-use hermes_core::protocol::{effort_label, Completion};
+use crate::{platform, App, AttachmentEntry, CompletionEntry, EffortEntry, Tr};
+use hermes_core::protocol::Completion;
 use hermes_core::{Command, ItemKind, Upload};
-use slint::{ComponentHandle, Model, SharedPixelBuffer, SharedString};
+use slint::{ComponentHandle, Model, SharedString};
 use std::time::Duration;
 
-/// How many of the newest photos the picker shows.
-const GALLERY_SIZE: usize = 120;
-/// At most this many photos go with one message.
-const MAX_ATTACHMENTS: usize = 6;
+/// At most this many files go with one message.
+const MAX_ATTACHMENTS: usize = 10;
 /// Larger photos are scaled down before they are sent.
 const MAX_SIDE: u32 = 2048;
 const MAX_BYTES: usize = 3 * 1024 * 1024;
 
-/// Other files: how many go with one message, and how large each may be.
-const MAX_FILES: usize = 10;
-const MAX_FILE_BYTES: u64 = 20 * 1024 * 1024;
+/// Hermes' reasoning levels, in ascending order (the webapp's `REASONING_EFFORTS`).
+pub const REASONING_EFFORTS: [&str; 7] = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+/// The level a conversation runs with when nothing says otherwise.
+pub const DEFAULT_EFFORT: &str = "medium";
 
-/// A folder of the phone: folders first, then files with their size; hidden entries left out.
-fn list_device_dir(path: &std::path::Path) -> Result<Vec<crate::FsEntry>, String> {
-    let mut entries: Vec<(bool, String, crate::FsEntry)> = std::fs::read_dir(path)
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| e.ok())
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                return None;
-            }
-            let meta = e.metadata().ok()?;
-            let is_dir = meta.is_dir();
-            let detail = if is_dir { String::new() } else { size_label(meta.len()) };
-            let entry = crate::FsEntry {
-                name: name.as_str().into(),
-                path: e.path().to_string_lossy().to_string().into(),
-                is_dir,
-                detail: detail.into(),
-                selected: false,
-            };
-            Some((!is_dir, name.to_lowercase(), entry))
-        })
-        .collect();
-    entries.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-    Ok(entries.into_iter().map(|(_, _, e)| e).collect())
+/// A file waiting to go with the next message.
+pub struct Attached {
+    pub id: u64,
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    pub thumb: Option<slint::Image>,
 }
 
-/// A file size as a list shows it.
-pub fn size_label(bytes: u64) -> String {
-    match bytes {
-        b if b >= 1024 * 1024 => format!("{:.1} MB", b as f64 / 1_048_576.0),
-        b if b >= 1024 => format!("{} KB", (b as f64 / 1024.0).round() as u64),
-        b => format!("{b} B"),
+impl Attached {
+    pub fn is_image(&self) -> bool {
+        self.mime.starts_with("image/") && !self.mime.contains("svg")
     }
 }
 
-/// Reasoning levels offered when the model does not list its own.
-const DEFAULT_EFFORTS: [&str; 3] = ["low", "medium", "high"];
-
-type Thumb = SharedPixelBuffer<slint::Rgba8Pixel>;
-
-/// A thumbnail decoded off the UI thread: pixels the UI thread turns into an image.
-fn thumb_pixels(bytes: &[u8]) -> Option<Thumb> {
-    let decoded = image::load_from_memory(bytes).ok()?.thumbnail(320, 320).to_rgba8();
-    let (w, h) = decoded.dimensions();
-    Some(SharedPixelBuffer::clone_from_slice(decoded.as_raw(), w, h))
+/// A picture decoded for the interface, at most `side` px on a side.
+pub fn decode_scaled(bytes: &[u8], side: u32) -> Option<slint::Image> {
+    let decoded = image::load_from_memory(bytes).ok()?;
+    let decoded = if decoded.width() > side || decoded.height() > side { decoded.thumbnail(side, side) } else { decoded };
+    let rgba = decoded.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    Some(slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(rgba.as_raw(), w, h)))
 }
 
 /// A photo as it is sent: as stored when small enough, otherwise scaled down to a JPEG.
@@ -85,21 +61,42 @@ pub fn prepare_upload(name: &str, mime: &str, bytes: Vec<u8>) -> Result<Upload, 
     Ok(Upload { name: format!("{}.jpg", if stem.is_empty() { "photo" } else { stem }), bytes: out })
 }
 
-/// The interface word for a reasoning level.
-pub fn effort_word(effort: &str, zh: bool) -> String {
-    if !zh {
-        return effort_label(effort);
-    }
+/// The pill's compact word for a level (the webapp's `SHORT_LABELS`).
+pub fn effort_short(effort: &str) -> String {
     match effort {
-        "" => "自動".into(),
-        "none" | "false" | "disabled" => "關閉".into(),
-        "minimal" => "極低".into(),
-        "low" => "低".into(),
-        "medium" => "中".into(),
-        "high" => "高".into(),
-        "xhigh" => "極高".into(),
-        "max" => "最高".into(),
-        other => effort_label(other),
+        "none" | "false" | "disabled" => "Off".into(),
+        "minimal" => "Min".into(),
+        "low" => "Low".into(),
+        "medium" => "Med".into(),
+        "high" => "High".into(),
+        "xhigh" => "XHigh".into(),
+        "max" => "Max".into(),
+        "ultra" => "Ultra".into(),
+        other => other.to_string(),
+    }
+}
+
+/// The menu's word for a level (the webapp's `shell.modelOptions` strings).
+pub fn effort_word(effort: &str, zh: bool) -> String {
+    let (en, tw) = match effort {
+        "minimal" => ("Minimal", "最小"),
+        "low" => ("Low", "低"),
+        "medium" => ("Medium", "中"),
+        "high" => ("High", "高"),
+        "xhigh" => ("Extra High", "極高"),
+        "max" => ("Max", "最高"),
+        "ultra" => ("Ultra", "超高"),
+        other => return other.to_string(),
+    };
+    if zh { tw } else { en }.to_string()
+}
+
+/// The levels the menu offers: the model's declared ones, in Hermes' order, else all of them.
+pub fn effort_choices(declared: &[String]) -> Vec<&'static str> {
+    if declared.is_empty() {
+        REASONING_EFFORTS.to_vec()
+    } else {
+        REASONING_EFFORTS.iter().copied().filter(|l| declared.iter().any(|d| d == l)).collect()
     }
 }
 
@@ -114,320 +111,110 @@ pub fn wants_completion(draft: &str) -> bool {
 }
 
 impl Ui {
-    // ---- photos ----
+    // ---- files to attach ----
 
-    /// Open the picker: the library if it may be read, otherwise the ask for it.
-    pub fn open_gallery(&mut self) {
-        let Some(window) = self.window.upgrade() else { return };
-        let app = window.global::<App>();
-        app.set_overlay(7);
-        if self.demo_gallery {
+    /// Open the system's file manager; what is picked is read once it answers.
+    pub fn open_picker(&mut self) {
+        if let Err(error) = platform::pick_files() {
+            let zh = self.zh();
+            self.show_toast(&if zh { format!("無法開啟檔案選擇器：{error}") } else { format!("Could not open the file picker: {error}") });
             return;
         }
-        if !platform::photos_allowed() {
-            if cfg!(target_os = "android") {
-                app.set_gallery_state(2);
-            } else {
-                app.set_gallery_state(3);
-                app.set_gallery_message("The photo library is only available on Android.".into());
-            }
-            return;
-        }
-        self.load_gallery();
-    }
-
-    /// Ask for the photo library, then load it as soon as the person allows it.
-    pub fn ask_photos(&mut self) {
-        platform::ask_for_photos();
+        // The answer arrives when the app comes back: ask for it until it is there.
         let mut tries = 0;
-        self.gallery_timer.start(slint::TimerMode::Repeated, Duration::from_millis(400), move || {
+        self.picker_timer.start(slint::TimerMode::Repeated, Duration::from_millis(350), move || {
             tries += 1;
-            let allowed = platform::photos_allowed();
-            if allowed || tries > 150 {
-                crate::with_ui(|ui| {
-                    ui.gallery_timer.stop();
-                    if allowed {
-                        ui.load_gallery();
+            let answer = platform::take_picked();
+            if answer.is_some() || tries > 3000 {
+                crate::with_ui(|ui| ui.picker_timer.stop());
+            }
+            if let Some(uris) = answer {
+                std::thread::spawn(move || {
+                    for uri in uris {
+                        let picked = platform::read_picked(&uri);
+                        let _ = slint::invoke_from_event_loop(move || crate::with_ui(|ui| ui.add_picked(picked)));
                     }
                 });
             }
         });
     }
 
-    fn load_gallery(&mut self) {
-        let Some(window) = self.window.upgrade() else { return };
-        let app = window.global::<App>();
-        self.gallery_generation += 1;
-        let generation = self.gallery_generation;
-        if self.gallery.row_count() == 0 {
-            app.set_gallery_state(0);
+    fn add_picked(&mut self, picked: Result<platform::Picked, String>) {
+        match picked {
+            Ok(file) => self.attach(file.name, file.mime, file.bytes),
+            Err(error) => self.show_toast(&error),
         }
-        std::thread::spawn(move || {
-            let photos = match platform::recent_photos(GALLERY_SIZE) {
-                Ok(photos) => photos,
-                Err(error) => {
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::with_ui(|ui| ui.gallery_failed(generation, error));
-                    });
-                    return;
-                }
-            };
-            let listed = photos.clone();
-            let _ = slint::invoke_from_event_loop(move || crate::with_ui(|ui| ui.gallery_listed(generation, listed)));
-            for photo in photos {
-                let Some(pixels) = platform::photo_thumbnail(photo.id).ok().and_then(|b| thumb_pixels(&b)) else { continue };
-                let id = photo.id;
-                let sent = slint::invoke_from_event_loop(move || crate::with_ui(|ui| ui.gallery_thumb(generation, id, pixels)));
-                if sent.is_err() {
-                    return;
-                }
-            }
-        });
     }
 
-    fn gallery_failed(&mut self, generation: u64, error: String) {
-        if generation != self.gallery_generation {
+    pub(super) fn attach(&mut self, name: String, mime: String, bytes: Vec<u8>) {
+        if self.attached.len() >= MAX_ATTACHMENTS {
+            let zh = self.zh();
+            self.show_toast(&if zh {
+                format!("一則訊息最多附加 {MAX_ATTACHMENTS} 個檔案")
+            } else {
+                format!("Up to {MAX_ATTACHMENTS} files per message")
+            });
             return;
         }
-        let Some(window) = self.window.upgrade() else { return };
-        let app = window.global::<App>();
-        app.set_gallery_state(3);
-        app.set_gallery_message(error.into());
-    }
-
-    fn gallery_listed(&mut self, generation: u64, photos: Vec<platform::Photo>) {
-        if generation != self.gallery_generation {
-            return;
+        let mime = if mime.is_empty() { guess_mime(&name).to_string() } else { mime };
+        self.next_attachment += 1;
+        let mut file = Attached { id: self.next_attachment, name, mime, bytes, thumb: None };
+        if file.is_image() {
+            file.thumb = decode_scaled(&file.bytes, 256);
         }
-        let Some(window) = self.window.upgrade() else { return };
-        let old: std::collections::HashMap<String, GalleryEntry> =
-            (0..self.gallery.row_count()).filter_map(|k| self.gallery.row_data(k)).map(|e| (e.id.to_string(), e)).collect();
-        let entries: Vec<GalleryEntry> = photos
-            .iter()
-            .map(|p| {
-                let id = p.id.to_string();
-                let selected = self.picked.iter().any(|(q, _)| q.id == p.id);
-                match old.get(&id) {
-                    Some(e) => GalleryEntry { selected, ..e.clone() },
-                    None => GalleryEntry { id: id.into(), thumb: Default::default(), has_thumb: false, selected },
-                }
-            })
-            .collect();
-        self.gallery.set_vec(entries);
-        self.photos = photos;
-        window.global::<App>().set_gallery_state(1);
-    }
-
-    fn gallery_thumb(&mut self, generation: u64, id: i64, pixels: Thumb) {
-        if generation != self.gallery_generation {
-            return;
-        }
-        let key = id.to_string();
-        let image = slint::Image::from_rgba8(pixels);
-        if let Some(k) = (0..self.gallery.row_count()).find(|&k| self.gallery.row_data(k).is_some_and(|e| e.id == key.as_str())) {
-            let mut entry = self.gallery.row_data(k).unwrap();
-            entry.thumb = image.clone();
-            entry.has_thumb = true;
-            self.gallery.set_row_data(k, entry);
-        }
-        if let Some((_, thumb)) = self.picked.iter_mut().find(|(p, _)| p.id == id) {
-            *thumb = Some(image);
-            self.show_attachments();
-        }
-    }
-
-    /// Pick or unpick a photo in the picker.
-    pub fn toggle_photo(&mut self, id: &str) {
-        let Ok(number) = id.parse::<i64>() else { return };
-        if let Some(at) = self.picked.iter().position(|(p, _)| p.id == number) {
-            self.picked.remove(at);
-        } else {
-            if self.picked.len() >= MAX_ATTACHMENTS {
-                let zh = self.zh();
-                self.show_toast(&if zh {
-                    format!("一則訊息最多附加 {MAX_ATTACHMENTS} 張相片")
-                } else {
-                    format!("Up to {MAX_ATTACHMENTS} photos per message")
-                });
-                return;
-            }
-            let Some(photo) = self.photos.iter().find(|p| p.id == number).cloned() else { return };
-            let thumb = (0..self.gallery.row_count()).filter_map(|k| self.gallery.row_data(k)).find(|e| e.id == id && e.has_thumb).map(|e| e.thumb);
-            self.picked.push((photo, thumb));
-        }
-        for k in 0..self.gallery.row_count() {
-            if let Some(mut entry) = self.gallery.row_data(k) {
-                let selected = self.picked.iter().any(|(p, _)| p.id.to_string() == entry.id.as_str());
-                if entry.selected != selected {
-                    entry.selected = selected;
-                    self.gallery.set_row_data(k, entry);
-                }
-            }
-        }
+        self.attached.push(file);
         self.show_attachments();
     }
 
     pub fn remove_attachment(&mut self, id: &str) {
-        if let Some(path) = id.strip_prefix("f:") {
-            self.picked_files.retain(|p| p.to_string_lossy() != path);
-            self.show_attachments();
-            self.mark_device_selection();
-            return;
-        }
-        if self.picked.iter().any(|(p, _)| p.id.to_string() == id) {
-            self.toggle_photo(id);
-        }
+        self.attached.retain(|a| a.id.to_string() != id);
+        self.show_attachments();
     }
 
     pub(super) fn show_attachments(&mut self) {
-        let mut entries: Vec<AttachmentEntry> = self
-            .picked
+        let entries: Vec<AttachmentEntry> = self
+            .attached
             .iter()
-            .map(|(p, thumb)| AttachmentEntry {
-                id: p.id.to_string().into(),
-                has_thumb: thumb.is_some(),
-                thumb: thumb.clone().unwrap_or_default(),
-                is_file: false,
-                name: p.name.as_str().into(),
+            .map(|a| AttachmentEntry {
+                id: a.id.to_string().into(),
+                has_thumb: a.thumb.is_some(),
+                thumb: a.thumb.clone().unwrap_or_default(),
+                is_file: a.thumb.is_none(),
+                name: a.name.as_str().into(),
             })
             .collect();
-        entries.extend(self.picked_files.iter().map(|path| AttachmentEntry {
-            id: format!("f:{}", path.to_string_lossy()).into(),
-            has_thumb: false,
-            thumb: Default::default(),
-            is_file: true,
-            name: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into(),
-        }));
         self.attachments.set_vec(entries);
     }
 
-    // ---- the phone's own files ----
-
-    /// Show a folder of the phone in the picker's Files tab (`""`: where the last one was).
-    pub fn device_open(&mut self, path: &str) {
-        let Some(window) = self.window.upgrade() else { return };
-        let app = window.global::<App>();
-        if !platform::files_allowed() {
-            app.set_device_state(2);
-            return;
-        }
-        let path = if path.is_empty() {
-            if self.device_path.as_os_str().is_empty() {
-                platform::files_root()
-            } else {
-                self.device_path.clone()
-            }
-        } else {
-            std::path::PathBuf::from(path)
-        };
-        match list_device_dir(&path) {
-            Ok(entries) => {
-                self.device_path = path.clone();
-                self.device_entries.set_vec(entries);
-                self.mark_device_selection();
-                app.set_device_path(path.to_string_lossy().to_string().into());
-                app.set_device_can_up(path != platform::files_root() && path.parent().is_some());
-                app.set_device_state(1);
-            }
-            Err(error) => {
-                app.set_device_message(error.into());
-                app.set_device_state(3);
-            }
-        }
-    }
-
-    pub fn device_up(&mut self) {
-        if let Some(parent) = self.device_path.parent().map(|p| p.to_path_buf()) {
-            self.device_open(&parent.to_string_lossy());
-        }
-    }
-
-    pub fn device_toggle(&mut self, path: &str) {
-        let path = std::path::PathBuf::from(path);
-        if let Some(at) = self.picked_files.iter().position(|p| *p == path) {
-            self.picked_files.remove(at);
-        } else {
-            let zh = self.zh();
-            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-            if size > MAX_FILE_BYTES {
-                self.show_toast(if zh { "檔案太大（上限 20 MB）" } else { "That file is too large (20 MB at most)" });
-                return;
-            }
-            if self.picked_files.len() >= MAX_FILES {
-                self.show_toast(&if zh { format!("一則訊息最多附加 {MAX_FILES} 個檔案") } else { format!("Up to {MAX_FILES} files per message") });
-                return;
-            }
-            self.picked_files.push(path);
-        }
-        self.mark_device_selection();
-        self.show_attachments();
-    }
-
-    fn mark_device_selection(&mut self) {
-        for k in 0..self.device_entries.row_count() {
-            if let Some(mut entry) = self.device_entries.row_data(k) {
-                let selected = self.picked_files.iter().any(|p| p.to_string_lossy() == entry.path.as_str());
-                if entry.selected != selected {
-                    entry.selected = selected;
-                    self.device_entries.set_row_data(k, entry);
-                }
-            }
-        }
-    }
-
-    /// Ask for file access, then show the files once it is given (the person comes back from
-    /// the system's settings page).
-    pub fn ask_files(&mut self) {
-        platform::ask_for_files();
-        let mut tries = 0;
-        self.files_timer.start(slint::TimerMode::Repeated, Duration::from_millis(500), move || {
-            tries += 1;
-            let allowed = platform::files_allowed();
-            if allowed || tries > 240 {
-                crate::with_ui(|ui| {
-                    ui.files_timer.stop();
-                    if allowed {
-                        ui.device_open("");
-                    }
-                });
-            }
-        });
-    }
-
-    /// Send the composer: with the picked photos, read and scaled off the UI thread.
+    /// Send the composer: pictures (scaled if large) and other files go with it.
     pub fn send(&mut self, text: &str) {
         self.completions_clear();
         let Some(engine) = self.engine.clone() else { return };
-        if self.picked.is_empty() && self.picked_files.is_empty() {
+        if self.attached.is_empty() {
             engine.send(Command::Send(text.to_string()));
             return;
         }
-        let picked: Vec<platform::Photo> = self.picked.drain(..).map(|(p, _)| p).collect();
-        let picked_files: Vec<std::path::PathBuf> = self.picked_files.drain(..).collect();
+        let attached: Vec<Attached> = self.attached.drain(..).collect();
         self.show_attachments();
-        self.mark_device_selection();
-        for k in 0..self.gallery.row_count() {
-            if let Some(mut entry) = self.gallery.row_data(k).filter(|e| e.selected) {
-                entry.selected = false;
-                self.gallery.set_row_data(k, entry);
+        // What was just sent shows at once, before the gateway's copy can be fetched.
+        for a in &attached {
+            if let Some(thumb) = a.is_image().then(|| decode_scaled(&a.bytes, 1024)).flatten() {
+                self.media.insert(a.name.clone(), super::Media::Ready(thumb));
             }
         }
         let text = text.to_string();
         std::thread::spawn(move || {
             let mut images = Vec::new();
-            let mut failed = Vec::new();
-            for photo in picked {
-                match platform::read_photo(photo.id).and_then(|bytes| prepare_upload(&photo.name, &photo.mime, bytes)) {
-                    Ok(upload) => images.push(upload),
-                    Err(error) => failed.push(format!("{}: {error}", photo.name)),
-                }
-            }
             let mut files = Vec::new();
-            for path in picked_files {
-                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
-                match std::fs::read(&path) {
-                    Ok(bytes) => files.push(Upload { name, bytes }),
-                    Err(error) => failed.push(format!("{name}: {error}")),
+            let mut failed = Vec::new();
+            for a in attached {
+                if a.is_image() {
+                    match prepare_upload(&a.name, &a.mime, a.bytes) {
+                        Ok(upload) => images.push(upload),
+                        Err(error) => failed.push(format!("{}: {error}", a.name)),
+                    }
+                } else {
+                    files.push(Upload { name: a.name, bytes: a.bytes });
                 }
             }
             if !failed.is_empty() {
@@ -526,8 +313,8 @@ impl Ui {
             return;
         }
         let app = window.global::<App>();
-        // An edit replaces the words; photos cannot be added to an earlier message.
-        self.picked.clear();
+        // An edit replaces the words; files cannot be added to an earlier message.
+        self.attached.clear();
         self.show_attachments();
         self.completions_clear();
         self.editing = Some(k);
@@ -562,25 +349,30 @@ impl Ui {
         }
     }
 
-    // ---- reasoning ----
+    // ---- reasoning (the webapp's reasoning pill and menu) ----
 
-    /// The reasoning levels the open conversation's model offers.
+    /// The menu for the open conversation's model: Thinking, Fast, and its effort levels.
     pub fn show_efforts(&mut self) {
         let Some(window) = self.window.upgrade() else { return };
         let app = window.global::<App>();
         let zh = self.zh();
-        let declared =
-            self.model_providers.iter().filter(|p| p.models.contains(&self.model)).find_map(|p| p.efforts.get(&self.model)).filter(|e| !e.is_empty()).cloned();
-        let levels: Vec<String> = declared.unwrap_or_else(|| DEFAULT_EFFORTS.iter().map(|s| s.to_string()).collect());
-        let mut entries = vec![EffortEntry { id: SharedString::new(), label: effort_word("", zh).into(), current: self.reasoning.is_empty() }];
-        for level in &levels {
-            entries.push(EffortEntry { id: level.as_str().into(), label: effort_word(level, zh).into(), current: *level == self.reasoning });
-        }
-        if !self.reasoning.is_empty() && !levels.contains(&self.reasoning) {
-            entries.push(EffortEntry { id: self.reasoning.as_str().into(), label: effort_word(&self.reasoning, zh).into(), current: true });
-        }
+        let caps = self.model_providers.iter().filter(|p| p.models.contains(&self.model)).find_map(|p| p.caps.get(&self.model).cloned()).unwrap_or_default();
+        let effort = if self.reasoning.is_empty() { DEFAULT_EFFORT.to_string() } else { self.reasoning.to_lowercase() };
+        let thinking = !matches!(effort.as_str(), "none" | "false" | "disabled");
+        let choices = effort_choices(&caps.efforts);
+        // A level the model does not list (the unset default) marks nothing rather than lying.
+        let entries: Vec<EffortEntry> = choices
+            .iter()
+            .map(|level| EffortEntry { id: (*level).into(), label: effort_word(level, zh).into(), current: thinking && effort == *level })
+            .collect();
         self.efforts.set_vec(entries);
-        app.set_reasoning_label(effort_word(&self.reasoning, zh).into());
+        app.set_reasoning_visible(caps.reasoning);
+        app.set_reasoning_label(effort_short(&effort).into());
+        app.set_thinking_toggle(caps.reasoning && caps.can_disable);
+        app.set_thinking_on(thinking);
+        app.set_fast_visible(caps.fast);
+        app.set_fast_on(self.fast);
+        app.set_effort_model(hermes_core::protocol::model_label(&self.model).into());
     }
 
     pub fn pick_effort(&mut self, effort: &str) {
@@ -588,6 +380,33 @@ impl Ui {
         self.show_efforts();
         if let Some(engine) = &self.engine {
             engine.send(Command::SetReasoning(effort.to_string()));
+        }
+    }
+
+    /// Thinking off sends `none`; on again restores the level (or the default).
+    pub fn set_thinking(&mut self, on: bool) {
+        let effort = if on {
+            let last = self.last_effort.clone();
+            if last.is_empty() {
+                DEFAULT_EFFORT.to_string()
+            } else {
+                last
+            }
+        } else {
+            let current = if self.reasoning.is_empty() { DEFAULT_EFFORT.to_string() } else { self.reasoning.clone() };
+            if !matches!(current.as_str(), "none" | "false" | "disabled") {
+                self.last_effort = current;
+            }
+            "none".to_string()
+        };
+        self.pick_effort(&effort);
+    }
+
+    pub fn set_fast(&mut self, on: bool) {
+        self.fast = on;
+        self.show_efforts();
+        if let Some(engine) = &self.engine {
+            engine.send(Command::SetFast(on));
         }
     }
 
@@ -622,8 +441,7 @@ impl Ui {
 
     /// Start the composer over (demo scenes switch between canned screens).
     pub fn reset_compose(&mut self) {
-        self.picked.clear();
-        self.picked_files.clear();
+        self.attached.clear();
         self.show_attachments();
         self.completions_clear();
         self.editing = None;
@@ -634,48 +452,54 @@ impl Ui {
         }
     }
 
-    /// Demo scenes: a picker full of generated swatches, and photos already attached.
-    pub fn demo_photos(&mut self, attach: usize) {
-        let Some(window) = self.window.upgrade() else { return };
-        self.demo_gallery = true;
-        let colors: [(u8, u8, u8); 6] =
-            [(0x2b, 0x4c, 0x7e), (0xe0, 0x8e, 0x45), (0x5f, 0x9e, 0x6e), (0xb0, 0x4a, 0x5a), (0x8a, 0x6f, 0xc4), (0x3a, 0x8f, 0xb7)];
-        let mut entries = Vec::new();
-        self.photos.clear();
-        self.picked.clear();
-        for k in 0..18usize {
-            let (r, g, b) = colors[k % colors.len()];
-            let mut pixels = Thumb::new(96, 96);
-            for (n, px) in pixels.make_mut_slice().iter_mut().enumerate() {
-                let (x, y) = ((n % 96) as u32, (n / 96) as u32);
-                let shade = ((x + y) as f32 / 192.0 * 70.0) as u8;
-                *px = slint::Rgba8Pixel { r: r.saturating_add(shade), g: g.saturating_add(shade / 2), b, a: 255 };
-            }
-            let image = slint::Image::from_rgba8(pixels);
-            let photo = platform::Photo { id: k as i64 + 1, name: format!("IMG_{:04}.jpg", 2400 + k), mime: "image/jpeg".into() };
-            let selected = k < attach;
-            if selected {
-                self.picked.push((photo.clone(), Some(image.clone())));
-            }
-            entries.push(GalleryEntry { id: photo.id.to_string().into(), thumb: image, has_thumb: true, selected });
-            self.photos.push(photo);
+    /// The media demo: both pictures already fetched.
+    pub fn demo_media(&mut self) {
+        let avatar = decode_scaled(include_bytes!("../../assets/brand/icon.png"), 1024);
+        let logo = image::RgbImage::from_fn(320, 200, |x, y| image::Rgb([(30 + x / 4) as u8, (40 + y / 3) as u8, 160]));
+        let mut png = Vec::new();
+        let _ = image::DynamicImage::ImageRgb8(logo).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png);
+        if let Some(avatar) = avatar {
+            self.media.insert("/home/ubuntu/.hermes/assets/avatar.png".into(), super::Media::Ready(avatar));
         }
-        self.gallery.set_vec(entries);
-        self.show_attachments();
-        window.global::<App>().set_gallery_state(1);
+        if let Some(logo) = decode_scaled(&png, 1024) {
+            self.media.insert("/home/ubuntu/.hermes/uploads/IMG_2400.png".into(), super::Media::Ready(logo));
+        }
+        self.render();
+    }
+
+    /// Demo scenes: two pictures and a document waiting to be sent.
+    pub fn demo_attachments(&mut self) {
+        for (k, (r, g, b)) in [(0x2bu8, 0x4cu8, 0x7eu8), (0xe0, 0x8e, 0x45)].into_iter().enumerate() {
+            let img = image::RgbImage::from_fn(96, 96, |x, y| {
+                let shade = ((x + y) as f32 / 192.0 * 70.0) as u8;
+                image::Rgb([r.saturating_add(shade), g.saturating_add(shade / 2), b])
+            });
+            let mut png = Vec::new();
+            let _ = image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png);
+            self.attach(format!("IMG_{:04}.png", 2400 + k), "image/png".into(), png);
+        }
+        self.attach("q4-checklist.md".into(), "text/markdown".into(), b"# Q4 checklist\n".to_vec());
+    }
+}
+
+/// A type from a name's extension, for a provider that did not say.
+pub fn guess_mime(name: &str) -> &'static str {
+    match name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("md" | "markdown") => "text/markdown",
+        Some("txt" | "log") => "text/plain",
+        Some("pdf") => "application/pdf",
+        Some("json") => "application/json",
+        _ => "application/octet-stream",
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sizes_read_as_people_write_them() {
-        assert_eq!(size_label(900), "900 B");
-        assert_eq!(size_label(15_360), "15 KB");
-        assert_eq!(size_label(3 * 1024 * 1024), "3.0 MB");
-    }
 
     #[test]
     fn image_lines_are_not_edited() {
@@ -691,10 +515,14 @@ mod tests {
     }
 
     #[test]
-    fn effort_words() {
-        assert_eq!(effort_word("medium", false), "Med");
-        assert_eq!(effort_word("medium", true), "中");
-        assert_eq!(effort_word("", true), "自動");
+    fn effort_levels_follow_the_webapp() {
+        assert_eq!(effort_short("medium"), "Med");
+        assert_eq!(effort_short("none"), "Off");
+        assert_eq!(effort_word("xhigh", true), "極高");
+        assert_eq!(effort_word("xhigh", false), "Extra High");
+        assert_eq!(effort_choices(&[]).len(), 7);
+        assert_eq!(effort_choices(&["high".into(), "low".into()]), vec!["low", "high"]);
+        assert_eq!(guess_mime("a.JPG"), "image/jpeg");
     }
 
     #[test]

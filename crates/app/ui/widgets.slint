@@ -808,6 +808,54 @@ export component TranscriptRow inherits Rectangle {
             }
         }
 
+        // A picture in the conversation: the agent's on the left, the person's on the right.
+        if root.line.kind == 17: HorizontalLayout {
+            alignment: mod(root.line.level, 10) == 1 ? LayoutAlignment.end : LayoutAlignment.start;
+            padding-left: mod(root.line.level, 10) == 1 ? 28px : 0px;
+            Rectangle {
+                property <length> widest: min(300px * Theme.chat-scale, root.width - Theme.inset * 2 - 28px);
+                property <float> ratio: root.line.has-image && root.line.image.width > 0 ? root.line.image.height / root.line.image.width : 0.75;
+                width: root.line.has-image ? min(self.widest, max(96px, root.line.image.width * 1px)) : self.widest * 0.7;
+                height: min(self.width * self.ratio, 420px);
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.ink-10;
+                background: Theme.ink-4;
+                clip: true;
+                if root.line.has-image: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.line.image;
+                    image-fit: cover;
+                }
+                if !root.line.has-image && root.line.level < 10: Spinner { }
+                if root.line.level >= 10: HorizontalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: @image-url("../assets/icons/file-text.svg");
+                            size: 15px;
+                            tint: Theme.text-3;
+                        }
+                    }
+                    Text {
+                        text: root.line.text;
+                        color: Theme.text-3;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+                TouchArea {
+                    clicked => {
+                        App.open-file(root.line.aux);
+                    }
+                }
+            }
+        }
+
         // A file the reply hands over: open it here, or save it to the phone.
         if root.line.kind == 15: Rectangle {
             height: 52px;

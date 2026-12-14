@@ -55,6 +55,9 @@ export struct Row {
     // the narrowest it can wrap to (the sum of the columns' `least`).
     table-width: float,
     table-least: float,
+    // An inline picture (kind 17), once it has arrived.
+    image: image,
+    has-image: bool,
 }
 
 // One agent (a Hermes profile). `avatar` is set when `has-avatar` is.
@@ -78,13 +81,6 @@ export struct TodoEntry {
 export struct QueueEntry {
     id: string,
     text: string,
-}
-
-export struct GalleryEntry {
-    id: string,
-    thumb: image,
-    has-thumb: bool,
-    selected: bool,
 }
 
 export struct AttachmentEntry {
@@ -202,14 +198,7 @@ export global App {
     in property <bool> fs-can-up: false;
     in property <bool> preview-editable: false;
 
-    // ---- the phone's own files, in the attach picker ----
-    in-out property <int> picker-tab: 0;
-    in property <string> device-path;
-    in property <[FsEntry]> device-entries;
-    // 0 loading · 1 ready · 2 needs access · 3 failed
-    in property <int> device-state: 0;
-    in property <string> device-message;
-    in property <bool> device-can-up: false;
+
 
     // ---- sign-in ----
     in-out property <string> url;
@@ -259,11 +248,7 @@ export global App {
     in property <bool> agent-has-avatar: false;
     in property <image> agent-avatar;
 
-    // ---- the photo picker and what is attached ----
-    // 0 loading · 1 ready · 2 needs the person's permission · 3 unavailable
-    in property <int> gallery-state: 0;
-    in property <string> gallery-message;
-    in property <[GalleryEntry]> gallery;
+    // ---- what is attached ----
     in property <[AttachmentEntry]> attachments;
 
     // ---- above the composer: the task list and the queue ----
@@ -295,6 +280,13 @@ export global App {
     in property <[CompletionEntry]> completions;
     in property <[EffortEntry]> efforts;
     in property <string> reasoning-label;
+    // The reasoning pill and menu, as the webapp has them.
+    in property <bool> reasoning-visible: true;
+    in property <bool> thinking-toggle: true;
+    in property <bool> thinking-on: true;
+    in property <bool> fast-visible: false;
+    in property <bool> fast-on: false;
+    in property <string> effort-model;
     // Editing an earlier message: sending replaces it and runs from there.
     in-out property <bool> editing: false;
     // The message a long-press opened the menu for.
@@ -368,10 +360,6 @@ export global App {
     callback copy-path(string);
     callback rename-item(int, string, string);
     callback delete-item(int, string);
-    callback device-open(string);
-    callback device-up();
-    callback device-toggle(string);
-    callback ask-files();
     callback download-file(string);
     callback steer-queued(string);
     callback cancel-queued(string);
@@ -379,9 +367,6 @@ export global App {
     callback archive-session(string);
     callback compress();
     callback copy-text(string);
-    callback open-gallery();
-    callback ask-photos();
-    callback toggle-photo(string);
     callback remove-attachment(string);
     callback copy-item(string);
     callback retry();
@@ -391,4 +376,7 @@ export global App {
     callback draft-edited(string);
     callback pick-completion(int);
     callback pick-effort(string);
+    callback set-thinking(bool);
+    callback set-fast(bool);
+    callback open-picker();
 }

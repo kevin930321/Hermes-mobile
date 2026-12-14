@@ -309,6 +309,7 @@ pub struct Snapshot {
     /// Prompts waiting behind the running turn.
     pub queued: Vec<Queued>,
     pub usage: Option<Usage>,
+    pub fast: bool,
 }
 
 pub fn parse_snapshot(v: &Value) -> Snapshot {
@@ -349,6 +350,7 @@ pub fn parse_snapshot(v: &Value) -> Snapshot {
         todos: v.get("todo_state").and_then(parse_todos),
         queued: parse_pending(v),
         usage: info.get("usage").and_then(parse_usage),
+        fast: info.get("fast").and_then(Value::as_bool).unwrap_or(false),
     }
 }
 
@@ -491,6 +493,27 @@ pub struct ProviderModels {
     pub models: Vec<String>,
     /// Reasoning levels a model declares (`capabilities[model].reasoning_efforts`); absent: unknown.
     pub efforts: std::collections::HashMap<String, Vec<String>>,
+    /// What each model can do, as the webapp's reasoning menu reads it.
+    pub caps: std::collections::HashMap<String, ModelCaps>,
+}
+
+/// One model's reasoning controls (`capabilities[model]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelCaps {
+    /// It takes an effort level at all.
+    pub reasoning: bool,
+    /// Thinking can be switched off (`none`).
+    pub can_disable: bool,
+    /// It has a fast mode.
+    pub fast: bool,
+    /// The levels it declares; empty: every level.
+    pub efforts: Vec<String>,
+}
+
+impl Default for ModelCaps {
+    fn default() -> Self {
+        ModelCaps { reasoning: true, can_disable: true, fast: false, efforts: Vec::new() }
+    }
 }
 
 /// `(providers, current model, current provider)` from a `model.options` result. Providers
@@ -529,7 +552,32 @@ pub fn parse_model_options(v: &Value) -> (Vec<ProviderModels>, String, String) {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    Some(ProviderModels { slug, name, current: p.get("is_current").and_then(Value::as_bool).unwrap_or(false), models, efforts })
+                    let caps = p
+                        .get("capabilities")
+                        .and_then(Value::as_object)
+                        .map(|caps| {
+                            caps.iter()
+                                .map(|(model, c)| {
+                                    let flag = |k: &str, d: bool| c.get(k).and_then(Value::as_bool).unwrap_or(d);
+                                    let levels: Vec<String> = c
+                                        .get("reasoning_efforts")
+                                        .and_then(Value::as_array)
+                                        .map(|a| a.iter().filter_map(|l| l.as_str().map(str::to_string)).collect())
+                                        .unwrap_or_default();
+                                    (
+                                        model.clone(),
+                                        ModelCaps {
+                                            reasoning: flag("reasoning", true),
+                                            can_disable: flag("can_disable_reasoning", true),
+                                            fast: flag("fast", false),
+                                            efforts: levels,
+                                        },
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    Some(ProviderModels { slug, name, current: p.get("is_current").and_then(Value::as_bool).unwrap_or(false), models, efforts, caps })
                 })
                 .collect()
         })

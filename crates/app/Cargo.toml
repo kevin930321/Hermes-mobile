@@ -52,27 +52,13 @@ name = "android.permission.INTERNET"
 [[package.metadata.android.uses_permission]]
 name = "android.permission.ACCESS_NETWORK_STATE"
 
-# Attaching photos: the photo library (Android 13+), the "selected photos" grant (14+), and the
-# older storage permission it replaces.
-[[package.metadata.android.uses_permission]]
-name = "android.permission.READ_MEDIA_IMAGES"
-
-[[package.metadata.android.uses_permission]]
-name = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
-
-[[package.metadata.android.uses_permission]]
-name = "android.permission.READ_EXTERNAL_STORAGE"
-max_sdk_version = 32
-
 # "Hermes finished" when a turn completes while the app is in the background.
 [[package.metadata.android.uses_permission]]
 name = "android.permission.POST_NOTIFICATIONS"
 
-# Attaching files from the phone (Android 11+: "All files access", granted in system settings).
-[[package.metadata.android.uses_permission]]
-name = "android.permission.MANAGE_EXTERNAL_STORAGE"
-
 [package.metadata.android.application]
+# The APK carries one small Java class (android/java), the file picker's result shim.
+has_code = true
 label = "Hermes"
 icon = "@mipmap/ic_launcher"
 theme = "@android:style/Theme.DeviceDefault.NoActionBar"

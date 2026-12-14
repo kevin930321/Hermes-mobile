@@ -7,8 +7,8 @@ mod status;
 
 use crate::transcript::{self, Cache, Context};
 use crate::{
-    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, FsEntry, GalleryEntry, ModelEntry, ProviderEntry,
-    QueueEntry, Row, SessionEntry, SkillEntry, Theme, TodoEntry, Tr,
+    platform, AgentEntry, App, AppWindow, AttachmentEntry, ChoiceEntry, CompletionEntry, EffortEntry, FsEntry, ModelEntry, ProviderEntry, QueueEntry, Row,
+    SessionEntry, SkillEntry, Theme, TodoEntry, Tr,
 };
 use hermes_core::protocol::{model_label, Agent, Completion};
 use hermes_core::util::{age_label, host_label, now_secs};
@@ -24,6 +24,13 @@ pub fn decode_image(bytes: &[u8]) -> Option<slint::Image> {
     let (w, h) = decoded.dimensions();
     let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(decoded.as_raw(), w, h);
     Some(slint::Image::from_rgba8(buffer))
+}
+
+/// A picture shown inline in the conversation.
+pub enum Media {
+    Loading,
+    Ready(slint::Image),
+    Failed,
 }
 
 /// A picture as a preview shows it, at most 2048px on a side.
@@ -91,15 +98,18 @@ pub struct Ui {
     scroll_soon: slint::Timer,
     scroll_later: slint::Timer,
     // ---- composing (see `compose.rs`) ----
-    gallery: Rc<VecModel<GalleryEntry>>,
     attachments: Rc<VecModel<AttachmentEntry>>,
     completions: Rc<VecModel<CompletionEntry>>,
     efforts: Rc<VecModel<EffortEntry>>,
-    photos: Vec<platform::Photo>,
-    picked: Vec<(platform::Photo, Option<slint::Image>)>,
-    gallery_generation: u64,
-    gallery_timer: slint::Timer,
-    demo_gallery: bool,
+    /// Files waiting to go with the next message.
+    attached: Vec<compose::Attached>,
+    next_attachment: u64,
+    picker_timer: slint::Timer,
+    /// Pictures the conversation shows inline, by path (or by name, for one just sent).
+    media: HashMap<String, Media>,
+    fast: bool,
+    /// The level thinking goes back to when switched on again.
+    last_effort: String,
     completion_items: Vec<Completion>,
     completion_from: usize,
     complete_timer: slint::Timer,
@@ -125,10 +135,6 @@ pub struct Ui {
     cwd: String,
     editor_target: pages::EditorTarget,
     // ---- the phone's own files in the attach picker ----
-    device_entries: Rc<VecModel<FsEntry>>,
-    device_path: std::path::PathBuf,
-    picked_files: Vec<std::path::PathBuf>,
-    files_timer: slint::Timer,
 }
 
 impl Ui {
@@ -161,15 +167,15 @@ impl Ui {
             toast_timer: slint::Timer::default(),
             scroll_soon: slint::Timer::default(),
             scroll_later: slint::Timer::default(),
-            gallery: Rc::new(VecModel::default()),
             attachments: Rc::new(VecModel::default()),
             completions: Rc::new(VecModel::default()),
             efforts: Rc::new(VecModel::default()),
-            photos: Vec::new(),
-            picked: Vec::new(),
-            gallery_generation: 0,
-            gallery_timer: slint::Timer::default(),
-            demo_gallery: false,
+            attached: Vec::new(),
+            next_attachment: 0,
+            picker_timer: slint::Timer::default(),
+            media: HashMap::new(),
+            fast: false,
+            last_effort: String::new(),
             completion_items: Vec::new(),
             completion_from: 0,
             complete_timer: slint::Timer::default(),
@@ -189,10 +195,6 @@ impl Ui {
             fs_root: String::new(),
             cwd: String::new(),
             editor_target: pages::EditorTarget::None,
-            device_entries: Rc::new(VecModel::default()),
-            device_path: std::path::PathBuf::new(),
-            picked_files: Vec::new(),
-            files_timer: slint::Timer::default(),
         };
         let app = window.global::<App>();
         app.set_rows(ModelRc::from(ui.rows.clone()));
@@ -202,7 +204,6 @@ impl Ui {
         app.set_agents(ModelRc::from(ui.agent_rows.clone()));
         app.set_providers(ModelRc::from(ui.providers.clone()));
         app.set_prompt_choices(ModelRc::from(ui.choices.clone()));
-        app.set_gallery(ModelRc::from(ui.gallery.clone()));
         app.set_attachments(ModelRc::from(ui.attachments.clone()));
         app.set_completions(ModelRc::from(ui.completions.clone()));
         app.set_efforts(ModelRc::from(ui.efforts.clone()));
@@ -210,7 +211,6 @@ impl Ui {
         app.set_queue(ModelRc::from(ui.queue.clone()));
         app.set_skills(ModelRc::from(ui.skills.clone()));
         app.set_fs_entries(ModelRc::from(ui.fs_entries.clone()));
-        app.set_device_entries(ModelRc::from(ui.device_entries.clone()));
         app.set_app_version(env!("CARGO_PKG_VERSION").into());
         ui
     }
@@ -263,7 +263,35 @@ impl Ui {
     fn render(&mut self) {
         let zh = self.zh();
         let ctx = Context { expanded: &self.expanded, running: self.running, status: &self.status, zh };
-        let out = transcript::render(&self.items, &self.revs, &ctx, &mut self.cache);
+        let mut out = transcript::render(&self.items, &self.revs, &ctx, &mut self.cache);
+        // Inline pictures: what is cached shows now; what is not is fetched once.
+        let mut wanted = Vec::new();
+        for (row, stamp) in out.rows.iter_mut().zip(out.stamps.iter_mut()) {
+            if row.kind != 17 {
+                continue;
+            }
+            let key = row.aux.to_string();
+            match self.media.get(&key) {
+                Some(Media::Ready(image)) => {
+                    row.image = image.clone();
+                    row.has_image = true;
+                    *stamp = stamp.wrapping_add(1);
+                }
+                Some(Media::Failed) => {
+                    row.level += 10;
+                    *stamp = stamp.wrapping_add(2);
+                }
+                Some(Media::Loading) => {}
+                None if key.starts_with('/') || key.starts_with("~/") => wanted.push(key),
+                None => {}
+            }
+        }
+        for path in wanted {
+            self.media.insert(path.clone(), Media::Loading);
+            if let Some(engine) = &self.engine {
+                engine.send(Command::FetchFile { path, download: false });
+            }
+        }
         let old = self.rows.row_count();
         for (k, (row, stamp)) in out.rows.into_iter().zip(out.stamps.iter()).enumerate() {
             if k < old {
@@ -516,6 +544,10 @@ impl Ui {
             Update::Session(view) => {
                 let changed = self.session_id != view.id;
                 self.session_id = view.id.clone();
+                if self.fast != view.fast {
+                    self.fast = view.fast;
+                    self.show_efforts();
+                }
                 if self.cwd != view.cwd {
                     self.cwd = view.cwd.clone();
                     // The panel follows the conversation to its folder.
@@ -645,6 +677,18 @@ impl Ui {
             Update::Completions { text, items, replace_from } => self.show_completions(text, items, replace_from),
             Update::Prefill(text) => self.prefill(&text),
             Update::Api { call, result } => self.api_answered(call, result),
+            Update::FileFailed { path, message, download } => {
+                if !download && matches!(self.media.get(&path), Some(Media::Loading)) {
+                    self.media.insert(path, Media::Failed);
+                    self.render();
+                } else {
+                    if self.previewing == path && app.get_overlay() == 10 {
+                        app.set_preview_message(message.as_str().into());
+                        app.set_preview_state(3);
+                    }
+                    self.show_toast(&message);
+                }
+            }
             Update::File { path, name, mime, bytes, download } => self.file_arrived(path, name, mime, bytes, download),
             Update::Todos(todos) => self.show_todos(todos),
             Update::Queue(queue) => self.show_queue(queue),

@@ -70,6 +70,7 @@ pub fn models() -> Update {
                 current: false,
                 models: vec!["deepseek/deepseek-v4-flash".into(), "google/gemini-3-pro".into()],
                 efforts: Default::default(),
+                caps: Default::default(),
             },
         ],
         model: "claude-sonnet-4.5".into(),
@@ -139,6 +140,7 @@ pub fn conversation(running: bool) -> Vec<Update> {
             omitted: 0,
             reasoning: "medium".into(),
             cwd: "/home/ubuntu/workspace/m1".into(),
+            fast: false,
         }),
         Update::Items(t.items),
         Update::Prompt(None),
@@ -175,6 +177,30 @@ pub fn files() -> Vec<Update> {
             model: "glm-5.3-flash".into(),
             workspace: "workspace".into(),
             reasoning: "medium".into(),
+            ..Default::default()
+        }),
+        Update::Items(t.items),
+        Update::Prompt(None),
+    ]
+}
+
+/// Pictures both ways: one the person sent, one the agent hands over.
+pub fn media() -> Vec<Update> {
+    let mut t = Transcript::new();
+    t.load_history(&[
+        json!({"role": "user", "text": "這張是我們的新 logo，幫我配一張頭像\n\n[Image attached: /home/ubuntu/.hermes/uploads/IMG_2400.png]\n[screenshot]", "timestamp": now_secs() - 300.0}),
+        json!({"role": "assistant", "text": "這是我的照片喔～\n\nMEDIA:/home/ubuntu/.hermes/assets/avatar.png", "timestamp": now_secs() - 240.0}),
+    ]);
+    vec![
+        Update::Phase(Phase::Online),
+        agents(),
+        Update::Sessions(sessions()),
+        models(),
+        Update::Session(SessionView {
+            id: "s-media".into(),
+            title: "傳你的照片給我".into(),
+            model: "claude-sonnet-4.5".into(),
+            workspace: "workspace".into(),
             ..Default::default()
         }),
         Update::Items(t.items),

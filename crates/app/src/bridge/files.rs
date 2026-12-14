@@ -66,7 +66,8 @@ fn text_rows(text: &str, shown: &Shown, zh: bool) -> Vec<Row> {
 impl Ui {
     pub fn open_file(&mut self, path: &str) {
         let Some(window) = self.window.upgrade() else { return };
-        if path.is_empty() {
+        // Only a file on the gateway's machine can be opened (a just-sent photo has no path yet).
+        if !(path.starts_with('/') || path.starts_with("~/") || path.starts_with("file:")) {
             return;
         }
         let app = window.global::<App>();
@@ -97,6 +98,12 @@ impl Ui {
     pub fn file_arrived(&mut self, path: String, name: String, mime: String, bytes: Vec<u8>, download: bool) {
         let Some(window) = self.window.upgrade() else { return };
         let zh = self.zh();
+        // A picture the conversation shows inline.
+        if !download && matches!(self.media.get(&path), Some(super::Media::Loading)) {
+            let shown = super::compose::decode_scaled(&bytes, 1024).map(super::Media::Ready).unwrap_or(super::Media::Failed);
+            self.media.insert(path.clone(), shown);
+            self.render();
+        }
         if download {
             match platform::save_download(&name, &mime, &bytes) {
                 Ok(place) => self.show_toast(&if zh { format!("已儲存到 {place}") } else { format!("Saved to {place}") }),

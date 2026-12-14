@@ -5,9 +5,9 @@
 // scrim; page insets collapse to 16px; a dialog is the whole window.
 
 import { Theme, Tr } from "theme.slint";
-import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry } from "state.slint";
-import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton } from "widgets.slint";
-import { SkillsPage, MemoryPage, ConfigPage, FilesPanel, EditorSheet, DeviceFiles } from "pages.slint";
+import { App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry } from "state.slint";
+import { Icon, Tile, Btn, Field, Caption, SessionRow, TranscriptRow, AgentCard, AgentAvatar, Spinner, RailButton, Switch } from "widgets.slint";
+import { SkillsPage, MemoryPage, ConfigPage, FilesPanel, EditorSheet } from "pages.slint";
 
 import "../assets/fonts/HMSans-Regular.ttf";
 import "../assets/fonts/HMSans-SemiBold.ttf";
@@ -17,7 +17,7 @@ import "../assets/fonts/Oswald-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Regular.ttf";
 import "../assets/fonts/JetBrainsMono-Bold.ttf";
 
-export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, GalleryEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry }
+export { Theme, Tr, App, Row, SessionEntry, ModelEntry, ProviderEntry, ChoiceEntry, AgentEntry, AttachmentEntry, CompletionEntry, EffortEntry, TodoEntry, QueueEntry, SkillEntry, FsEntry }
 
 // The wordmark block: Oswald Light for the name, a mono caption under it.
 component Wordmark inherits VerticalLayout {
@@ -857,19 +857,12 @@ export component AppWindow inherits Window {
                                                 }
                                             }
                                         }
-                                        if App.efforts.length > 0: Rectangle {
+                                        // The reasoning pill: the level's short word and a caret, as the webapp's.
+                                        if App.reasoning-visible: Rectangle {
                                             width: effort-row.preferred-width + 10px;
                                             effort-row := HorizontalLayout {
                                                 x: 10px;
-                                                spacing: 4px;
-                                                VerticalLayout {
-                                                    alignment: center;
-                                                    Icon {
-                                                        source: @image-url("../assets/icons/brain.svg");
-                                                        size: 14px;
-                                                        tint: Theme.text-4;
-                                                    }
-                                                }
+                                                spacing: 3px;
                                                 Text {
                                                     text: App.reasoning-label;
                                                     color: Theme.text-3;
@@ -1014,7 +1007,7 @@ export component AppWindow inherits Window {
                                             plus-touch := TouchArea {
                                                 clicked => {
                                                     keys.focus();
-                                                    App.open-gallery();
+                                                    App.open-picker();
                                                 }
                                             }
                                         }
@@ -1891,37 +1884,111 @@ export component AppWindow inherits Window {
                 padding: 8px;
                 padding-bottom: root.bottom-safe + 12px;
                 Text {
-                    height: 52px;
-                    text: "  " + Tr.reasoning;
-                    font-family: Theme.display;
-                    font-weight: 300;
-                    font-size: 24px;
-                    letter-spacing: -1px;
-                    color: Theme.text;
+                    height: 44px;
+                    text: "  " + (Tr.zh ? App.effort-model + " 的推理強度" : "Effort for " + App.effort-model);
+                    color: Theme.text-3;
+                    font-size: 13px;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
-                for e in App.efforts: Rectangle {
+                Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
+                }
+                if App.thinking-toggle || App.fast-visible: Text {
+                    height: 34px;
+                    text: "  " + (Tr.zh ? "選項" : "Options");
+                    color: Theme.text-4;
+                    font-size: 12px;
+                    vertical-alignment: bottom;
+                }
+                if App.thinking-toggle: Rectangle {
                     height: Theme.touch;
-                    border-radius: 6px;
-                    background: e-touch.pressed ? Theme.ink-7 : e.current ? Theme.brand-selected : transparent;
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
                         Text {
                             horizontal-stretch: 1;
-                            text: e.label;
+                            text: Tr.zh ? "思考" : "Thinking";
                             color: Theme.text;
                             font-size: 14px;
                             vertical-alignment: center;
                         }
                         VerticalLayout {
                             alignment: center;
-                            Icon {
-                                visible: e.current;
-                                source: @image-url("../assets/icons/check.svg");
-                                size: 16px;
-                                tint: Theme.brand-ink;
+                            Switch {
+                                on: App.thinking-on;
+                                toggled(on) => {
+                                    App.set-thinking(on);
+                                }
                             }
+                        }
+                    }
+                }
+                if App.fast-visible: Rectangle {
+                    height: Theme.touch;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Tr.zh ? "快速" : "Fast";
+                            color: Theme.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Switch {
+                                on: App.fast-on;
+                                toggled(on) => {
+                                    App.set-fast(on);
+                                }
+                            }
+                        }
+                    }
+                }
+                if App.thinking-toggle || App.fast-visible: Rectangle {
+                    height: 1px;
+                    background: Theme.ink-10;
+                }
+                Text {
+                    height: 34px;
+                    text: "  " + (Tr.zh ? "推理強度" : "Effort");
+                    color: Theme.text-4;
+                    font-size: 12px;
+                    vertical-alignment: bottom;
+                }
+                for e in App.efforts: Rectangle {
+                    height: Theme.touch;
+                    border-radius: 6px;
+                    background: e-touch.pressed ? Theme.ink-7 : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 16px;
+                                height: 16px;
+                                border-radius: 8px;
+                                border-width: 1.5px;
+                                border-color: e.current ? Theme.brand-ink : Theme.text-4;
+                                if e.current: Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    border-radius: 4px;
+                                    background: Theme.brand-ink;
+                                }
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: e.label;
+                            color: App.thinking-on ? Theme.text : Theme.text-3;
+                            font-size: 14px;
+                            vertical-alignment: center;
                         }
                     }
                     e-touch := TouchArea {
@@ -2014,162 +2081,6 @@ export component AppWindow inherits Window {
                             label: Tr.download;
                             tapped => {
                                 App.download-file(App.preview-path);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The photo picker: the device's newest photos, tap to pick.
-        if App.overlay == 7: picker := Rectangle {
-            background: Theme.stage-solid;
-            TouchArea { }
-            property <length> cell: (root.width - 4px) / 3;
-            VerticalLayout {
-                padding-top: root.top-inset;
-                padding-bottom: root.bottom-safe;
-                HorizontalLayout {
-                    height: 56px;
-                    padding-left: 6px;
-                    padding-right: 10px;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    spacing: 6px;
-                    Tile {
-                        icon: @image-url("../assets/icons/x.svg");
-                        tapped => {
-                            App.overlay = 0;
-                        }
-                    }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: App.picker-tab == 0 ? Tr.photos : Tr.files;
-                        font-family: Theme.display;
-                        font-weight: 300;
-                        font-size: 30px;
-                        letter-spacing: -1px;
-                        color: Theme.text;
-                        vertical-alignment: center;
-                    }
-                    Btn {
-                        horizontal-stretch: 0;
-                        min-width: 96px;
-                        label: App.attachments.length > 0 ? Tr.attach + " (\{App.attachments.length})" : Tr.attach;
-                        enabled: App.attachments.length > 0;
-                        tapped => {
-                            App.overlay = 0;
-                        }
-                    }
-                }
-                // Photos · Files
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-bottom: 8px;
-                    Rectangle {
-                        height: 34px;
-                        border-radius: 3px;
-                        background: Theme.field;
-                        border-width: 1px;
-                        border-color: Theme.ink-10;
-                        HorizontalLayout {
-                            padding: 2px;
-                            spacing: 2px;
-                            for tab[index] in [Tr.photos-tab, Tr.files-tab]: Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: 2px;
-                                background: App.picker-tab == index ? Theme.brand-selected : transparent;
-                                Text {
-                                    text: tab;
-                                    color: App.picker-tab == index ? Theme.text : Theme.text-3;
-                                    font-size: 13px;
-                                    font-weight: App.picker-tab == index ? 600 : 400;
-                                }
-                                TouchArea {
-                                    clicked => {
-                                        App.picker-tab = index;
-                                        if (index == 1) {
-                                            App.device-open("");
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Rectangle {
-                    vertical-stretch: 1;
-                    if App.picker-tab == 1: DeviceFiles { }
-                    if App.picker-tab == 0 && App.gallery-state == 0: Caption {
-                        text: "…";
-                    }
-                    if App.picker-tab == 0 && App.gallery-state == 2: VerticalLayout {
-                        alignment: center;
-                        padding: 32px;
-                        spacing: 16px;
-                        Text {
-                            text: Tr.photos-why;
-                            color: Theme.text-2;
-                            font-size: 14px;
-                            wrap: word-wrap;
-                            horizontal-alignment: center;
-                        }
-                        Btn {
-                            label: Tr.allow-photos;
-                            tapped => {
-                                App.ask-photos();
-                            }
-                        }
-                    }
-                    if App.picker-tab == 0 && App.gallery-state == 3: Text {
-                        width: parent.width - 64px;
-                        text: App.gallery-message;
-                        color: Theme.text-3;
-                        font-size: 14px;
-                        wrap: word-wrap;
-                        horizontal-alignment: center;
-                    }
-                    if App.picker-tab == 0 && App.gallery-state == 1 && App.gallery.length == 0: Caption {
-                        text: Tr.no-photos;
-                    }
-                    if App.picker-tab == 0 && App.gallery-state == 1: Flickable {
-                        content-height: ceil(App.gallery.length / 3) * (picker.cell + 2px);
-                        for photo[index] in App.gallery: Rectangle {
-                            x: mod(index, 3) * (picker.cell + 2px);
-                            y: floor(index / 3) * (picker.cell + 2px);
-                            width: picker.cell;
-                            height: picker.cell;
-                            background: Theme.ink-5;
-                            clip: true;
-                            if photo.has-thumb: Image {
-                                width: parent.width;
-                                height: parent.height;
-                                source: photo.thumb;
-                                image-fit: cover;
-                            }
-                            if photo.selected: Rectangle {
-                                border-width: 3px;
-                                border-color: Theme.brand-ink;
-                                background: #0000f233;
-                            }
-                            if photo.selected: Rectangle {
-                                x: parent.width - 28px;
-                                y: 6px;
-                                width: 22px;
-                                height: 22px;
-                                border-radius: 11px;
-                                background: Theme.brand;
-                                Icon {
-                                    source: @image-url("../assets/icons/check.svg");
-                                    size: 13px;
-                                    tint: Theme.on-brand;
-                                }
-                            }
-                            TouchArea {
-                                clicked => {
-                                    App.toggle-photo(photo.id);
-                                }
                             }
                         }
                     }

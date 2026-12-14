@@ -83,6 +83,8 @@ pub enum Command {
     CompleteSlash(String),
     /// The reasoning level (`low`, `medium`, `high`, …) for the open conversation or the next new one.
     SetReasoning(String),
+    /// Fast mode on or off for the open conversation (or the next new one).
+    SetFast(bool),
     /// Hand a queued prompt to the running turn now.
     SteerQueued(String),
     /// Take a queued prompt back (`edit`: into the composer).
@@ -154,6 +156,8 @@ pub struct SessionView {
     pub reasoning: String,
     /// The conversation's working folder on the gateway's machine (empty: not known).
     pub cwd: String,
+    /// Fast mode (a faster service tier) is on.
+    pub fast: bool,
 }
 
 /// What the UI is told.
@@ -218,6 +222,12 @@ pub enum Update {
         name: String,
         mime: String,
         bytes: Vec<u8>,
+        download: bool,
+    },
+    /// A file asked for with [`Command::FetchFile`] could not be read.
+    FileFailed {
+        path: String,
+        message: String,
         download: bool,
     },
     /// The open conversation's turn ended: what to say if the person is not looking.
@@ -327,6 +337,7 @@ struct Current {
     model: String,
     workspace: String,
     cwd: String,
+    fast: bool,
     running: bool,
     loading: bool,
     status: String,
@@ -442,6 +453,8 @@ struct Actor {
     outgoing: Option<Outgoing>,
     /// The reasoning level the next new chat starts with.
     draft_reasoning: String,
+    /// Fast mode for the next new chat.
+    draft_fast: bool,
     /// The latest text completions were asked for; older answers are dropped.
     completing: String,
     /// The open conversation's task list and its revision (older snapshots are dropped).
@@ -498,6 +511,7 @@ impl Actor {
             avatars_asked: HashSet::new(),
             outgoing: None,
             draft_reasoning: String::new(),
+            draft_fast: false,
             completing: String::new(),
             todos: Vec::new(),
             todo_rev: -1,
@@ -772,6 +786,7 @@ impl Actor {
                 model: cur.model.clone(),
                 workspace: cur.workspace.clone(),
                 cwd: cur.cwd.clone(),
+                fast: cur.fast,
                 running: cur.running,
                 loading: cur.loading,
                 status: cur.status.clone(),
@@ -781,6 +796,7 @@ impl Actor {
             None => SessionView {
                 model: self.draft_model.as_ref().map(|m| m.1.clone()).unwrap_or_else(|| self.default_model.clone()),
                 reasoning: self.draft_reasoning.clone(),
+                fast: self.draft_fast,
                 ..Default::default()
             },
         }
@@ -850,6 +866,23 @@ impl Actor {
     fn live(&self) -> Option<(String, Option<String>)> {
         let cur = self.cur.as_ref().filter(|c| !c.live_id.is_empty())?;
         Some((cur.live_id.clone(), self.profile_for(Some(cur))))
+    }
+
+    fn set_fast(&mut self, on: bool) {
+        match self.live() {
+            None => {
+                self.draft_fast = on;
+                self.emit_view();
+            }
+            Some((live, _)) => {
+                if let Some(cur) = self.cur.as_mut() {
+                    cur.fast = on;
+                }
+                self.emit_view();
+                let params = json!({"session_id": live, "key": "fast", "value": if on { "fast" } else { "normal" }});
+                self.request("config.set", params, Pending::Quiet);
+            }
+        }
     }
 
     fn steer_queued(&mut self, admission_id: String) {
@@ -1068,6 +1101,7 @@ impl Actor {
             Command::Pin { id, pinned } => self.spawn_rest(RestOp::Flag { id, key: "pinned", value: pinned }),
             Command::Archive { id } => self.spawn_rest(RestOp::Flag { id, key: "archived", value: true }),
             Command::SteerQueued(admission_id) => self.steer_queued(admission_id),
+            Command::SetFast(on) => self.set_fast(on),
             Command::FetchFile { path, download } => self.fetch_file(path, download),
             Command::CancelQueued { admission_id, edit } => self.cancel_queued(admission_id, edit),
             Command::Delete { id } => self.spawn_rest(RestOp::Delete { id }),
@@ -1256,6 +1290,9 @@ impl Actor {
             }
             if !self.draft_reasoning.is_empty() && allowed("reasoning") {
                 params["reasoning"] = json!(self.draft_reasoning);
+            }
+            if self.draft_fast && allowed("service_tier") {
+                params["service_tier"] = json!("fast");
             }
             if !self.request("session.create", params, Pending::Create) {
                 self.cur = None;
@@ -1659,7 +1696,7 @@ impl Actor {
                     let name = crate::model::file_name(&path);
                     self.emit(Update::File { path, name, mime, bytes, download });
                 }
-                Err(message) => self.toast(message),
+                Err(message) => self.emit(Update::FileFailed { path, message, download }),
             },
             Internal::Rest { deleted, result } => match result {
                 Ok(()) => {
@@ -1852,6 +1889,9 @@ impl Actor {
                     if let Some(cwd) = payload.get("cwd").and_then(Value::as_str).filter(|c| !c.is_empty()) {
                         cur.workspace = workspace_label(cwd);
                         cur.cwd = cwd.to_string();
+                    }
+                    if let Some(fast) = payload.get("fast").and_then(Value::as_bool) {
+                        cur.fast = fast;
                     }
                     if let Some(effort) = payload.get("reasoning_effort").and_then(Value::as_str) {
                         cur.reasoning = effort.to_string();
@@ -2262,6 +2302,7 @@ impl Actor {
             model: if snapshot.model.is_empty() { self.default_model.clone() } else { snapshot.model.clone() },
             workspace: workspace_label(&snapshot.cwd),
             cwd: snapshot.cwd.clone(),
+            fast: snapshot.fast,
             running: snapshot.running,
             loading: false,
             status: String::new(),

@@ -160,6 +160,11 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                 let (kind, value) = reference.split_once(':').unwrap_or(("file", reference.as_str()));
                 let openable = matches!(kind, "file" | "image") && (value.starts_with('/') || value.starts_with("~/"));
                 let gap = if rows.is_empty() { lead(30, 30) } else { 4 };
+                if kind == "image" || (kind == "file" && is_picture(value)) {
+                    // Its picture, on the person's side.
+                    rows.push(Row { text: file_name(value).into(), aux: value.into(), level: 1, ..row(17, gap.max(6)) });
+                    continue;
+                }
                 rows.push(Row {
                     text: if openable { value.into() } else { file_name(value).into() },
                     aux: if openable { value.into() } else { Default::default() },
@@ -185,7 +190,9 @@ pub fn rows_for(item: &Item, shape: Shape) -> Vec<Row> {
                     Ok(block) => block,
                     Err(path) => {
                         let gap = if rows.is_empty() { lead(20, 8) } else { 12 };
-                        rows.push(Row { text: file_name(&path).into(), aux: path.into(), ..row(15, gap) });
+                        // A picture shows itself; anything else is a card to open or save.
+                        let kind = if is_picture(&path) { 17 } else { 15 };
+                        rows.push(Row { text: file_name(&path).into(), aux: path.into(), ..row(kind, gap) });
                         previous_list = false;
                         continue;
                     }
@@ -301,6 +308,12 @@ pub struct Rendered {
     pub stamps: Vec<u64>,
     /// The last turn is running and its work is folded behind a live header.
     pub live_group: bool,
+}
+
+/// A file a conversation shows as a picture.
+pub fn is_picture(path: &str) -> bool {
+    let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif")
 }
 
 /// A message's time as the device shows it: `14:05` today, `12/3 14:05` before.
@@ -569,6 +582,19 @@ mod tests {
         assert_eq!(r.rows[1].aux, "/h/a/report.md");
         assert_eq!(r.rows[3].text, "summary.md");
         assert_eq!(r.rows[3].aux, "/h/out/summary.md");
+    }
+
+    #[test]
+    fn pictures_show_inline_on_both_sides() {
+        let mut t = Transcript::new();
+        t.load_history(&[
+            json!({"role": "user", "text": "Look\n\n[Image attached: /h/u/IMG_1.png]\n[screenshot]"}),
+            json!({"role": "assistant", "text": "Here:\n\nMEDIA:/h/assets/avatar.png"}),
+        ]);
+        let r = draw(&t, &HashSet::new(), false);
+        let rows: Vec<(i32, i32)> = r.rows.iter().map(|r| (r.kind, r.level)).collect();
+        assert_eq!(rows[..4], [(0, 0), (17, 1), (1, 0), (17, 0)]);
+        assert_eq!(r.rows[3].aux, "/h/assets/avatar.png");
     }
 
     #[test]

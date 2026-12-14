@@ -134,7 +134,6 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
             ui.follow(true);
         })
     });
-    app.on_open_gallery(|| with_ui(|ui| ui.open_gallery()));
     app.on_open_file(|path| with_ui(|ui| ui.open_file(&path)));
     app.on_show_page(|page| with_ui(|ui| ui.show_page(page)));
     app.on_load_skills(|| with_ui(|ui| ui.load_skills()));
@@ -155,10 +154,6 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
     app.on_copy_path(|path| with_ui(|ui| ui.copy_text(&path)));
     app.on_rename_item(|kind, target, name| with_ui(|ui| ui.rename_item(kind, &target, &name)));
     app.on_delete_item(|kind, target| with_ui(|ui| ui.delete_item(kind, &target)));
-    app.on_device_open(|path| with_ui(|ui| ui.device_open(&path)));
-    app.on_device_up(|| with_ui(|ui| ui.device_up()));
-    app.on_device_toggle(|path| with_ui(|ui| ui.device_toggle(&path)));
-    app.on_ask_files(|| with_ui(|ui| ui.ask_files()));
     app.on_download_file(|path| with_ui(|ui| ui.download_file(&path)));
     app.on_steer_queued(|id| with_ui(|ui| ui.steer_queued(&id)));
     app.on_cancel_queued(|id| with_ui(|ui| ui.cancel_queued(&id, false)));
@@ -166,8 +161,9 @@ fn wire(window: &AppWindow, engine: Option<Engine>) {
     app.on_archive_session(|id| with_ui(|ui| ui.archive(&id)));
     app.on_compress(|| with_ui(|ui| ui.compress()));
     app.on_copy_text(|text| with_ui(|ui| ui.copy_text(&text)));
-    app.on_ask_photos(|| with_ui(|ui| ui.ask_photos()));
-    app.on_toggle_photo(|id| with_ui(|ui| ui.toggle_photo(&id)));
+    app.on_open_picker(|| with_ui(|ui| ui.open_picker()));
+    app.on_set_thinking(|on| with_ui(|ui| ui.set_thinking(on)));
+    app.on_set_fast(|on| with_ui(|ui| ui.set_fast(on)));
     app.on_remove_attachment(|id| with_ui(|ui| ui.remove_attachment(&id)));
     app.on_copy_item(|key| with_ui(|ui| ui.copy_item(&key)));
     app.on_retry(|| with_ui(|ui| ui.retry()));
@@ -271,7 +267,6 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
     app.set_todos_open(false);
     app.set_page(0);
     app.set_files_open(false);
-    app.set_picker_tab(0);
     window.global::<Theme>().set_dark(true);
     window.global::<Tr>().set_zh(false);
     let updates = match scene {
@@ -293,6 +288,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         "approval" => demo::approval(),
         "running" => demo::conversation(true),
         "tasks" => demo::busy(),
+        "media" => demo::media(),
         "files" | "preview" => demo::files(),
         _ => demo::conversation(false),
     };
@@ -315,12 +311,8 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         "settings" => app.set_overlay(5),
         "work" => with_ui(|ui| ui.open_first_group()),
-        "gallery" => {
-            with_ui(|ui| ui.demo_photos(3));
-            app.set_overlay(7);
-        }
         "attach" => {
-            with_ui(|ui| ui.demo_photos(2));
+            with_ui(|ui| ui.demo_attachments());
             app.set_draft("/mo".into());
             with_ui(|ui| {
                 ui.apply(Update::Completions { text: "/mo".into(), items: demo::completions(), replace_from: 0 });
@@ -337,6 +329,7 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
         }
         "effort" => app.set_overlay(8),
         "tasks" => app.set_todos_open(true),
+        "media" => with_ui(|ui| ui.demo_media()),
         "skills" | "memory" | "config" | "files-panel" | "editor" => {
             with_ui(|ui| ui.demo_pages());
             match scene {
@@ -352,11 +345,6 @@ pub(crate) fn show_scene(window: &AppWindow, scene: &str) {
                     });
                 }),
             }
-        }
-        "device" => {
-            app.set_overlay(7);
-            app.set_picker_tab(1);
-            with_ui(|ui| ui.device_open(""));
         }
         "preview" => with_ui(|ui| {
             let path = "/home/ubuntu/.hermes/reports/apify-factory-feasibility-2026-12-11.md";

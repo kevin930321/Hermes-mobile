@@ -1,17 +1,21 @@
 //! The few things that differ between Android and a desktop host: where data lives, the device
-//! language, opening a link, the photo library, notifications, and whether the app is in the
-//! background. On Android everything here goes through JNI straight to the platform's own
-//! classes: there is no Java in this app.
+//! language, opening a link, the system file picker, notifications, and whether the app is in
+//! the background. On Android everything here goes through JNI straight to the platform's own
+//! classes; the one exception is the file picker's result, which only an activity callback can
+//! receive: `android/java/…/Picker.java` keeps it for [`take_picked`].
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// One photo in the device's library.
+/// A file the person picked in the system's file manager.
 #[derive(Debug, Clone)]
-pub struct Photo {
-    pub id: i64,
+pub struct Picked {
     pub name: String,
     pub mime: String,
+    pub bytes: Vec<u8>,
 }
+
+/// The most one picked file may weigh.
+pub const PICK_MAX: u64 = 25 * 1024 * 1024;
 
 static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
@@ -26,7 +30,7 @@ pub fn set_background(background: bool) {
 
 #[cfg(target_os = "android")]
 mod imp {
-    use super::Photo;
+    use super::{Picked, PICK_MAX};
     use jni::objects::{JByteArray, JObject, JObjectArray, JString, JValue};
     use jni::JNIEnv;
     use slint::android::AndroidApp;
@@ -115,42 +119,6 @@ mod imp {
         Ok(())
     }
 
-    fn photo_permission(sdk: i32) -> &'static str {
-        if sdk >= 33 {
-            "android.permission.READ_MEDIA_IMAGES"
-        } else {
-            "android.permission.READ_EXTERNAL_STORAGE"
-        }
-    }
-
-    /// Whether the photo library may be read (Android 14's "selected photos" counts).
-    pub fn photos_allowed() -> bool {
-        with_activity(|env, activity| {
-            let sdk = sdk_int(env)?;
-            if has_permission(env, activity, photo_permission(sdk))? {
-                return Ok(true);
-            }
-            if sdk >= 34 {
-                return has_permission(env, activity, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED");
-            }
-            Ok(false)
-        })
-        .unwrap_or(false)
-    }
-
-    /// Ask for the photo library. The answer is read back with `photos_allowed` when the app
-    /// comes back from the system's dialog.
-    pub fn ask_for_photos() {
-        let _ = with_activity(|env, activity| {
-            let sdk = sdk_int(env)?;
-            if sdk >= 34 {
-                request(env, activity, &["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"], 7101)
-            } else {
-                request(env, activity, &[photo_permission(sdk)], 7101)
-            }
-        });
-    }
-
     /// Ask, once, to post notifications (Android 13 and later need the person's yes).
     pub fn ask_for_notifications() {
         let _ = with_activity(|env, activity| {
@@ -159,21 +127,6 @@ mod imp {
             }
             Ok(())
         });
-    }
-
-    fn images_uri<'a>(env: &mut JNIEnv<'a>) -> jni::errors::Result<JObject<'a>> {
-        env.get_static_field("android/provider/MediaStore$Images$Media", "EXTERNAL_CONTENT_URI", "Landroid/net/Uri;")?.l()
-    }
-
-    fn photo_uri<'a>(env: &mut JNIEnv<'a>, id: i64) -> jni::errors::Result<JObject<'a>> {
-        let base = images_uri(env)?;
-        env.call_static_method(
-            "android/content/ContentUris",
-            "withAppendedId",
-            "(Landroid/net/Uri;J)Landroid/net/Uri;",
-            &[JValue::Object(&base), JValue::Long(id)],
-        )?
-        .l()
     }
 
     fn resolver<'a>(env: &mut JNIEnv<'a>, activity: &JObject) -> jni::errors::Result<JObject<'a>> {
@@ -188,160 +141,144 @@ mod imp {
         env.get_string(&s).map(|s| s.into()).unwrap_or_default()
     }
 
-    /// The newest photos, newest first.
-    pub fn recent_photos(limit: usize) -> Result<Vec<Photo>, String> {
-        with_activity(|env, activity| {
-            let cr = resolver(env, activity)?;
-            let uri = images_uri(env)?;
-            let columns = ["_id", "_display_name", "mime_type"];
-            let projection: JObjectArray = env.new_object_array(columns.len() as i32, "java/lang/String", JObject::null())?;
-            for (i, c) in columns.iter().enumerate() {
-                let jc = env.new_string(c)?;
-                env.set_object_array_element(&projection, i as i32, jc)?;
-            }
-            let order = env.new_string("date_added DESC")?;
-            let cursor = env
-                .call_method(
-                    &cr,
-                    "query",
-                    "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
-                    &[
-                        JValue::Object(&uri),
-                        JValue::Object(&projection),
-                        JValue::Object(&JObject::null()),
-                        JValue::Object(&JObject::null()),
-                        JValue::Object(&order),
-                    ],
-                )?
-                .l()?;
-            let mut photos = Vec::new();
-            if cursor.is_null() {
-                return Ok(photos);
-            }
-            while photos.len() < limit && env.call_method(&cursor, "moveToNext", "()Z", &[])?.z()? {
-                let photo = env.with_local_frame(8, |env| -> jni::errors::Result<Photo> {
-                    let id = env.call_method(&cursor, "getLong", "(I)J", &[JValue::Int(0)])?.j()?;
-                    let name = env.call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(1)])?.l()?;
-                    let mime = env.call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(2)])?.l()?;
-                    Ok(Photo { id, name: string_or_empty(env, name), mime: string_or_empty(env, mime) })
-                })?;
-                photos.push(photo);
-            }
-            env.call_method(&cursor, "close", "()V", &[])?;
-            Ok(photos)
-        })
+    fn picker_class<'a>(env: &mut JNIEnv<'a>, activity: &JObject) -> jni::errors::Result<jni::objects::JClass<'a>> {
+        let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let name = env.new_string("io.github.kevin930321.hermesmobile.Picker")?;
+        let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
+        Ok(jni::objects::JClass::from(class))
     }
 
-    /// A small JPEG of a photo, for the picker's grid.
-    pub fn photo_thumbnail(id: i64) -> Result<Vec<u8>, String> {
+    /// Open the system's file manager (`ACTION_OPEN_DOCUMENT`, any type, several at once).
+    pub fn pick_files() -> Result<(), String> {
         with_activity(|env, activity| {
             env.with_local_frame(16, |env| {
-                let cr = resolver(env, activity)?;
-                let bitmap = if sdk_int(env)? >= 29 {
-                    let uri = photo_uri(env, id)?;
-                    let size = env.new_object("android/util/Size", "(II)V", &[JValue::Int(240), JValue::Int(240)])?;
-                    env.call_method(
-                        &cr,
-                        "loadThumbnail",
-                        "(Landroid/net/Uri;Landroid/util/Size;Landroid/os/CancellationSignal;)Landroid/graphics/Bitmap;",
-                        &[JValue::Object(&uri), JValue::Object(&size), JValue::Object(&JObject::null())],
-                    )?
-                    .l()?
-                } else {
-                    env.call_static_method(
-                        "android/provider/MediaStore$Images$Thumbnails",
-                        "getThumbnail",
-                        "(Landroid/content/ContentResolver;JILandroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;",
-                        &[JValue::Object(&cr), JValue::Long(id), JValue::Int(1), JValue::Object(&JObject::null())],
-                    )?
-                    .l()?
-                };
-                if bitmap.is_null() {
-                    return Ok(Vec::new());
-                }
-                let out = env.new_object("java/io/ByteArrayOutputStream", "()V", &[])?;
-                let jpeg = env.get_static_field("android/graphics/Bitmap$CompressFormat", "JPEG", "Landroid/graphics/Bitmap$CompressFormat;")?.l()?;
-                env.call_method(
-                    &bitmap,
-                    "compress",
-                    "(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z",
-                    &[JValue::Object(&jpeg), JValue::Int(80), JValue::Object(&out)],
+                let action = env.new_string("android.intent.action.OPEN_DOCUMENT")?;
+                let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+                let category = env.new_string("android.intent.category.OPENABLE")?;
+                env.call_method(&intent, "addCategory", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&category)])?;
+                let kind = env.new_string("*/*")?;
+                env.call_method(&intent, "setType", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&kind)])?;
+                let multiple = env.new_string("android.intent.extra.ALLOW_MULTIPLE")?;
+                env.call_method(&intent, "putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;", &[JValue::Object(&multiple), JValue::Bool(1)])?;
+                let class = picker_class(env, activity)?;
+                env.call_static_method(
+                    &class,
+                    "open",
+                    "(Landroid/app/Activity;Landroid/content/Intent;)V",
+                    &[JValue::Object(activity), JValue::Object(&intent)],
                 )?;
-                let bytes = JByteArray::from(env.call_method(&out, "toByteArray", "()[B", &[])?.l()?);
-                env.convert_byte_array(&bytes)
+                Ok(())
             })
         })
     }
 
-    /// A photo's file, as stored.
-    pub fn read_photo(id: i64) -> Result<Vec<u8>, String> {
-        const MAX: usize = 40 * 1024 * 1024;
+    /// The picker's answer: `None` while it is still open, else the picked documents' URIs
+    /// (none when cancelled).
+    pub fn take_picked() -> Option<Vec<String>> {
         with_activity(|env, activity| {
-            env.with_local_frame(16, |env| {
-                let cr = resolver(env, activity)?;
-                let uri = photo_uri(env, id)?;
-                let stream = env.call_method(&cr, "openInputStream", "(Landroid/net/Uri;)Ljava/io/InputStream;", &[JValue::Object(&uri)])?.l()?;
-                let buf = env.new_byte_array(64 * 1024)?;
-                let mut data = Vec::new();
-                let mut chunk = vec![0i8; 64 * 1024];
+            env.with_local_frame(32, |env| {
+                let class = picker_class(env, activity)?;
+                let intent = env.call_static_method(&class, "take", "()Landroid/content/Intent;", &[])?.l()?;
+                if intent.is_null() {
+                    return Ok(None);
+                }
+                let mut uris = Vec::new();
+                let clip = env.call_method(&intent, "getClipData", "()Landroid/content/ClipData;", &[])?.l()?;
+                if !clip.is_null() {
+                    let count = env.call_method(&clip, "getItemCount", "()I", &[])?.i()?;
+                    for i in 0..count {
+                        let item = env.call_method(&clip, "getItemAt", "(I)Landroid/content/ClipData$Item;", &[JValue::Int(i)])?.l()?;
+                        let uri = env.call_method(&item, "getUri", "()Landroid/net/Uri;", &[])?.l()?;
+                        if !uri.is_null() {
+                            let text = env.call_method(&uri, "toString", "()Ljava/lang/String;", &[])?.l()?;
+                            uris.push(string_or_empty(env, text));
+                        }
+                    }
+                } else {
+                    let uri = env.call_method(&intent, "getData", "()Landroid/net/Uri;", &[])?.l()?;
+                    if !uri.is_null() {
+                        let text = env.call_method(&uri, "toString", "()Ljava/lang/String;", &[])?.l()?;
+                        uris.push(string_or_empty(env, text));
+                    }
+                }
+                Ok(Some(uris.into_iter().filter(|u| !u.is_empty()).collect()))
+            })
+        })
+        .ok()
+        .flatten()
+    }
+
+    /// A picked document: its name and type from the provider, and its bytes.
+    pub fn read_picked(uri: &str) -> Result<Picked, String> {
+        with_activity(|env, activity| {
+            env.with_local_frame(64, |env| {
+                let juri = env.new_string(uri)?;
+                let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&juri)])?.l()?;
+                let resolver = resolver(env, activity)?;
+                let mut name = String::new();
+                let mut size: i64 = -1;
+                let cursor = env
+                    .call_method(
+                        &resolver,
+                        "query",
+                        "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
+                        &[
+                            JValue::Object(&uri),
+                            JValue::Object(&JObject::null()),
+                            JValue::Object(&JObject::null()),
+                            JValue::Object(&JObject::null()),
+                            JValue::Object(&JObject::null()),
+                        ],
+                    )?
+                    .l()?;
+                if !cursor.is_null() {
+                    if env.call_method(&cursor, "moveToFirst", "()Z", &[])?.z()? {
+                        let column = env.new_string("_display_name")?;
+                        let at = env.call_method(&cursor, "getColumnIndex", "(Ljava/lang/String;)I", &[JValue::Object(&column)])?.i()?;
+                        if at >= 0 {
+                            let value = env.call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(at)])?.l()?;
+                            name = string_or_empty(env, value);
+                        }
+                        let column = env.new_string("_size")?;
+                        let at = env.call_method(&cursor, "getColumnIndex", "(Ljava/lang/String;)I", &[JValue::Object(&column)])?.i()?;
+                        if at >= 0 && !env.call_method(&cursor, "isNull", "(I)Z", &[JValue::Int(at)])?.z()? {
+                            size = env.call_method(&cursor, "getLong", "(I)J", &[JValue::Int(at)])?.j()?;
+                        }
+                    }
+                    env.call_method(&cursor, "close", "()V", &[])?;
+                }
+                if size > PICK_MAX as i64 {
+                    return Ok(Err(format!("{name}: larger than {} MB", PICK_MAX / 1024 / 1024)));
+                }
+                let kind = env.call_method(&resolver, "getType", "(Landroid/net/Uri;)Ljava/lang/String;", &[JValue::Object(&uri)])?.l()?;
+                let mime = string_or_empty(env, kind);
+                let stream = env.call_method(&resolver, "openInputStream", "(Landroid/net/Uri;)Ljava/io/InputStream;", &[JValue::Object(&uri)])?.l()?;
+                if stream.is_null() {
+                    return Ok(Err("The file could not be opened".to_string()));
+                }
+                let chunk: JByteArray = env.new_byte_array(64 * 1024)?;
+                let mut buf = vec![0i8; 64 * 1024];
+                let mut bytes: Vec<u8> = Vec::new();
                 loop {
-                    let n = env.call_method(&stream, "read", "([B)I", &[JValue::Object(&buf)])?.i()?;
-                    if n < 0 || data.len() > MAX {
+                    let n = env.call_method(&stream, "read", "([B)I", &[JValue::Object(&chunk)])?.i()?;
+                    if n < 0 {
                         break;
                     }
                     let n = n as usize;
-                    env.get_byte_array_region(&buf, 0, &mut chunk[..n])?;
-                    data.extend(chunk[..n].iter().map(|b| *b as u8));
+                    env.get_byte_array_region(&chunk, 0, &mut buf[..n])?;
+                    bytes.extend(buf[..n].iter().map(|b| *b as u8));
+                    if bytes.len() as u64 > PICK_MAX {
+                        env.call_method(&stream, "close", "()V", &[])?;
+                        return Ok(Err(format!("{name}: larger than {} MB", PICK_MAX / 1024 / 1024)));
+                    }
                 }
                 env.call_method(&stream, "close", "()V", &[])?;
-                Ok(data)
+                if name.is_empty() {
+                    name = "file".into();
+                }
+                Ok(Ok(Picked { name, mime, bytes }))
             })
-        })
-    }
-
-    /// Where the phone's own files start (shared storage).
-    pub fn files_root() -> PathBuf {
-        PathBuf::from("/storage/emulated/0")
-    }
-
-    /// Whether the phone's files may be read: "All files access" on Android 11 and later,
-    /// the storage permission before.
-    pub fn files_allowed() -> bool {
-        with_activity(|env, activity| {
-            if sdk_int(env)? >= 30 {
-                env.call_static_method("android/os/Environment", "isExternalStorageManager", "()Z", &[])?.z()
-            } else {
-                has_permission(env, activity, "android.permission.READ_EXTERNAL_STORAGE")
-            }
-        })
-        .unwrap_or(false)
-    }
-
-    /// Ask for it: the system's "All files access" page for this app, or the permission dialog.
-    pub fn ask_for_files() {
-        let result = with_activity(|env, activity| {
-            if sdk_int(env)? < 30 {
-                return request(env, activity, &["android.permission.READ_EXTERNAL_STORAGE"], 43);
-            }
-            let package = env.call_method(activity, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
-            let package: String = env.get_string(&JString::from(package))?.into();
-            let url = env.new_string(format!("package:{package}"))?;
-            let uri = env.call_static_method("android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;", &[JValue::Object(&url)])?.l()?;
-            let action = env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
-            let intent =
-                env.new_object("android/content/Intent", "(Ljava/lang/String;Landroid/net/Uri;)V", &[JValue::Object(&action), JValue::Object(&uri)])?;
-            env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
-            Ok(())
-        });
-        if result.is_err() {
-            // Some builds only have the general list.
-            let _ = with_activity(|env, activity| {
-                let action = env.new_string("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION")?;
-                let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
-                env.call_method(activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])?;
-                Ok(())
-            });
-        }
+        })?
     }
 
     /// Save a file in the phone's Download folder (`Download/Hermes`); answers where it went.
@@ -466,7 +403,7 @@ mod imp {
 
 #[cfg(not(target_os = "android"))]
 mod imp {
-    use super::Photo;
+    use super::Picked;
     use std::path::PathBuf;
 
     pub fn data_dir() -> Option<PathBuf> {
@@ -492,39 +429,23 @@ mod imp {
         std::process::Command::new(opener).arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 
-    pub fn photos_allowed() -> bool {
-        false
-    }
-
-    pub fn ask_for_photos() {}
-
     pub fn ask_for_notifications() {}
-
-    pub fn recent_photos(_limit: usize) -> Result<Vec<Photo>, String> {
-        Err("The photo library is only available on Android".into())
-    }
-
-    pub fn photo_thumbnail(_id: i64) -> Result<Vec<u8>, String> {
-        Err("unsupported".into())
-    }
-
-    pub fn read_photo(_id: i64) -> Result<Vec<u8>, String> {
-        Err("unsupported".into())
-    }
 
     pub fn notify(_title: &str, _text: &str) -> Result<(), String> {
         Ok(())
     }
 
-    pub fn files_root() -> PathBuf {
-        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    pub fn pick_files() -> Result<(), String> {
+        Err("The system file picker is only available on Android".into())
     }
 
-    pub fn files_allowed() -> bool {
-        true
+    pub fn take_picked() -> Option<Vec<String>> {
+        None
     }
 
-    pub fn ask_for_files() {}
+    pub fn read_picked(_uri: &str) -> Result<Picked, String> {
+        Err("unsupported".into())
+    }
 
     /// On a desktop host: the user's Downloads folder.
     pub fn save_download(name: &str, _mime: &str, bytes: &[u8]) -> Result<String, String> {
