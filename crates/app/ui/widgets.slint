@@ -47,9 +47,10 @@ export component Btn inherits Rectangle {
     horizontal-stretch: 1;
     border-radius: 3px;
     opacity: root.enabled ? 1.0 : 0.4;
-    background: root.tone == 0 ? (touch.pressed ? Theme.brand-pressed : Theme.brand) : root.tone == 2 ? (touch.pressed ? #a22a2033 : Theme.danger-fill) : root.tone == 3 ? Theme.danger : (touch.pressed ? Theme.ink-10 : Theme.ink-5);
-    border-width: root.tone == 2 ? 1px : 0px;
-    border-color: Theme.danger-stroke;
+    background: root.tone == 0 ? (touch.pressed ? Theme.brand-pressed : Theme.brand) : root.tone == 2 ? (touch.pressed ? #a22a2033 : Theme.danger-fill) : root.tone == 3 ? Theme.danger : (touch.pressed ? Theme.ink-10 : Theme.ink-4);
+    // The neutral control wears the webapp's inset 26% rim.
+    border-width: root.tone == 2 || root.tone == 1 ? 1px : 0px;
+    border-color: root.tone == 1 ? (Theme.dark ? #f2f2f23d : #17171942) : Theme.danger-stroke;
     Text {
         width: parent.width - 16px;
         text: root.label;

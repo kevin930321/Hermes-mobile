@@ -6,63 +6,86 @@ import { Theme, Tr } from "theme.slint";
 import { App, SkillEntry, FsEntry } from "state.slint";
 import { Icon, Tile, Btn, Field, Caption, Spinner, Switch, CodeEditor, FileRow } from "widgets.slint";
 
-// A page's title row: the Oswald heading, a line under it, and whatever acts on the page.
-component PageHeading inherits HorizontalLayout {
+// A page's head, as the webapp's full pages: the 40px Oswald title and its description, then
+// the page bar: the sheet toggle (the chat bar is not over a page) and the page's own actions.
+component PageHeading inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
-    height: 64px;
-    padding-left: 18px;
-    padding-right: 10px;
-    spacing: 8px;
-    VerticalLayout {
-        horizontal-stretch: 1;
-        alignment: center;
-        Text {
-            text: root.title;
-            font-family: Theme.display;
-            font-weight: 300;
-            font-size: 30px;
-            letter-spacing: -1px;
-            color: Theme.text;
-            overflow: elide;
-        }
-        if root.subtitle != "": Text {
-            text: root.subtitle;
-            font-family: Theme.mono;
-            font-size: 11px;
-            color: Theme.text-4;
-            overflow: elide;
-        }
+    padding-left: 30px;
+    padding-right: 30px;
+    padding-top: 24px;
+    padding-bottom: 12px;
+    spacing: 6px;
+    Text {
+        text: root.title;
+        font-family: Theme.display;
+        font-weight: 400;
+        font-size: 40px;
+        color: Theme.text;
+        overflow: elide;
     }
-    @children
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        font-size: 14px;
+        color: Theme.text-2;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        padding-top: 14px;
+        spacing: 8px;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            border-radius: 3px;
+            background: nav-touch.pressed ? Theme.ink-7 : transparent;
+            Icon {
+                source: @image-url("../assets/icons/arrow-bar-right.svg");
+                size: 16px;
+                tint: Theme.text-3;
+            }
+            nav-touch := TouchArea {
+                clicked => {
+                    App.drawer = true;
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        @children
+    }
 }
 
-// A small text button in a page heading.
+// A button of the page bar: the webapp's 44px control, a 3% fill inside a 26% inset rim; the
+// primary one is the brand fill.
 component HeadingButton inherits Rectangle {
     in property <string> label;
     in property <image> icon;
     in property <bool> primary: false;
     in property <bool> enabled: true;
     callback tapped();
-    width: row.preferred-width + 22px;
-    height: 34px;
+    width: row.preferred-width + 32px;
+    height: 44px;
     border-radius: 3px;
-    background: !root.enabled ? Theme.ink-5 : root.primary ? (touch.pressed ? Theme.brand-ink : Theme.brand) : touch.pressed ? Theme.ink-7 : Theme.ink-4;
+    background: !root.enabled ? Theme.ink-4 : root.primary ? (touch.pressed ? Theme.brand-pressed : Theme.brand) : touch.pressed ? Theme.ink-10 : Theme.ink-4;
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.dark ? #f2f2f23d : #17171942;
+    opacity: root.enabled ? 1 : 0.5;
     row := HorizontalLayout {
-        x: 11px;
-        spacing: 6px;
+        x: 16px;
+        spacing: 8px;
         VerticalLayout {
             alignment: center;
             Icon {
                 source: root.icon;
                 size: 14px;
-                tint: root.primary && root.enabled ? Theme.on-brand : Theme.text-2;
+                tint: root.primary ? Theme.on-brand : Theme.text-2;
             }
         }
         Text {
             text: root.label;
-            color: root.primary && root.enabled ? Theme.on-brand : Theme.text;
-            font-size: 13px;
+            color: root.primary ? Theme.on-brand : Theme.text;
+            font-size: 14px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -71,6 +94,48 @@ component HeadingButton inherits Rectangle {
         enabled: root.enabled;
         clicked => {
             root.tapped();
+        }
+    }
+}
+
+// The webapp's search field: 36px, a 2% fill, a 32% rim, the glass glyph leading.
+component SearchField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    callback edited();
+    height: 36px;
+    border-radius: 3px;
+    background: Theme.ink-2;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.brand-ink : Theme.stroke-field;
+    Icon {
+        x: 12px;
+        source: @image-url("../assets/icons/search.svg");
+        size: 16px;
+        tint: Theme.text-3;
+    }
+    Text {
+        x: 36px;
+        width: parent.width - 48px;
+        text: root.placeholder;
+        visible: input.text == "";
+        color: Theme.text-3;
+        font-size: 15px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 36px;
+        width: parent.width - 48px;
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        font-size: 15px;
+        color: Theme.text;
+        selection-background-color: Theme.brand;
+        selection-foreground-color: Theme.on-brand;
+        edited => {
+            root.edited();
         }
     }
 }
@@ -108,10 +173,10 @@ component PageState inherits Rectangle {
 // The editor's frame: a card on the stage, the text inside it.
 component EditorCard inherits Rectangle {
     in-out property <string> text;
-    border-radius: 8px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.ink-10;
-    background: Theme.ink-4;
+    background: Theme.bubble;
     editor := CodeEditor {
         width: parent.width;
         height: parent.height;
@@ -123,7 +188,7 @@ export component SkillsPage inherits Rectangle {
     VerticalLayout {
         PageHeading {
             title: Tr.skills;
-            subtitle: App.skills-state == 1 ? App.skills-on + " / " + App.skills.length + " " + Tr.enabled-count : "";
+            subtitle: Tr.skills-desc + (App.skills-state == 1 ? "  " + App.skills-on + " / " + App.skills.length + " " + Tr.enabled-count + "." : "");
             VerticalLayout {
                 alignment: center;
                 HeadingButton {
@@ -137,16 +202,20 @@ export component SkillsPage inherits Rectangle {
             }
         }
         HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 14px;
-            padding-bottom: 8px;
-            Field {
+            padding-left: 30px;
+            padding-right: 30px;
+            padding-bottom: 12px;
+            SearchField {
                 placeholder: Tr.search-skills;
                 text <=> App.skills-query;
                 edited => {
                     App.filter-skills();
                 }
             }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.ink-10;
         }
         Rectangle {
             vertical-stretch: 1;
@@ -160,17 +229,16 @@ export component SkillsPage inherits Rectangle {
             if App.skills-state == 1: Flickable {
                 VerticalLayout {
                     alignment: start;
-                    padding-left: 8px;
-                    padding-right: 8px;
+                    padding-left: 20px;
+                    padding-right: 20px;
                     padding-bottom: 24px;
                     for skill in App.skills: VerticalLayout {
                         if skill.header != "": Text {
-                            height: 34px;
+                            height: 40px;
                             text: "  " + skill.header;
-                            color: Theme.text-4;
-                            font-family: Theme.mono;
-                            font-size: 11px;
-                            letter-spacing: 1px;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 600;
                             vertical-alignment: bottom;
                         }
                         Rectangle {
@@ -269,7 +337,7 @@ export component MemoryPage inherits Rectangle {
     VerticalLayout {
         PageHeading {
             title: Tr.memory;
-            subtitle: App.memory-path;
+            subtitle: Tr.memory-desc;
             VerticalLayout {
                 alignment: center;
                 HeadingButton {
@@ -283,53 +351,41 @@ export component MemoryPage inherits Rectangle {
                 }
             }
         }
-        // MEMORY.md · USER.md · SOUL.md
+        // MEMORY.md · USER.md · SOUL.md, as the webapp's page tabs: words and an ink underline.
         HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 14px;
-            padding-bottom: 10px;
-            Rectangle {
-                height: 36px;
-                border-radius: 3px;
-                background: Theme.field;
-                border-width: 1px;
-                border-color: Theme.ink-10;
-                HorizontalLayout {
-                    padding: 2px;
-                    spacing: 2px;
-                    for tab[index] in [
-                        { file: "MEMORY.md", label: Tr.memory-file },
-                        { file: "USER.md", label: Tr.user-file },
-                        { file: "SOUL.md", label: Tr.soul-file },
-                    ]: Rectangle {
-                        horizontal-stretch: 1;
-                        border-radius: 2px;
-                        background: App.memory-tab == index ? Theme.brand-selected : transparent;
-                        VerticalLayout {
-                            alignment: center;
-                            Text {
-                                text: tab.file;
-                                color: App.memory-tab == index ? Theme.text : Theme.text-3;
-                                font-family: Theme.mono;
-                                font-size: 11.5px;
-                                horizontal-alignment: center;
-                            }
-                            Text {
-                                text: tab.label;
-                                color: Theme.text-4;
-                                font-size: 10px;
-                                horizontal-alignment: center;
-                            }
-                        }
-                        TouchArea {
-                            clicked => {
-                                App.memory-tab = index;
-                                App.load-memory(index);
-                            }
-                        }
+            padding-left: 30px;
+            padding-right: 30px;
+            spacing: 24px;
+            alignment: start;
+            for tab[index] in [
+                { file: "MEMORY.md", label: Tr.memory-file },
+                { file: "USER.md", label: Tr.user-file },
+                { file: "SOUL.md", label: Tr.soul-file },
+            ]: Rectangle {
+                width: tab-text.preferred-width;
+                height: 48px;
+                tab-text := Text {
+                    text: tab.file;
+                    color: App.memory-tab == index ? Theme.text : Theme.text-3;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                }
+                if App.memory-tab == index: Rectangle {
+                    y: parent.height - 2px;
+                    height: 2px;
+                    background: Theme.ink-90;
+                }
+                TouchArea {
+                    clicked => {
+                        App.memory-tab = index;
+                        App.load-memory(index);
                     }
                 }
             }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.ink-10;
         }
         Rectangle {
             vertical-stretch: 1;
@@ -341,9 +397,7 @@ export component MemoryPage inherits Rectangle {
                 }
             }
             if App.memory-state == 1: HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                padding-bottom: 12px;
+                padding: 16px;
                 EditorCard {
                     text <=> App.memory-text;
                 }
@@ -355,8 +409,8 @@ export component MemoryPage inherits Rectangle {
 export component ConfigPage inherits Rectangle {
     VerticalLayout {
         PageHeading {
-            title: "config.yaml";
-            subtitle: App.config-path;
+            title: Tr.config;
+            subtitle: Tr.config-desc + (App.config-path != "" ? " " + App.config-path : "");
             VerticalLayout {
                 alignment: center;
                 HeadingButton {
@@ -380,9 +434,8 @@ export component ConfigPage inherits Rectangle {
                 }
             }
             if App.config-state == 1: HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                padding-bottom: 12px;
+                padding: 16px;
+                padding-top: 4px;
                 EditorCard {
                     text <=> App.config-text;
                 }

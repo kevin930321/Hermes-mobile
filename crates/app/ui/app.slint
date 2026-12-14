@@ -79,7 +79,7 @@ component SettingRow inherits Rectangle {
     in property <bool> divider: true;
     in property <bool> danger: false;
     callback tapped();
-    min-height: 52px;
+    min-height: 60px;
     background: touch.pressed && root.danger ? Theme.danger-fill : transparent;
     touch := TouchArea {
         clicked => {
@@ -108,7 +108,9 @@ component SettingRow inherits Rectangle {
         @children
     }
     if root.divider: Rectangle {
+        x: 16px;
         y: parent.height - 1px;
+        width: parent.width - 32px;
         height: 1px;
         background: Theme.ink-10;
     }
@@ -116,17 +118,28 @@ component SettingRow inherits Rectangle {
 
 component SettingsCard inherits Rectangle {
     in property <string> title;
+    in property <string> description;
+    // A section of the webapp's settings page: a 14px heading and its line, then the rows on a
+    // 5% ink card.
     VerticalLayout {
-        spacing: 8px;
-        Caption {
+        spacing: 4px;
+        Text {
             text: root.title;
-            horizontal-alignment: left;
-            height: 20px;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        if root.description != "": Text {
+            text: root.description;
+            color: Theme.text-3;
+            font-size: 12px;
+            wrap: word-wrap;
         }
         Rectangle {
-            border-radius: 15px;
-            border-width: 1px;
-            border-color: Theme.ink-10;
+            height: 8px;
+        }
+        Rectangle {
+            border-radius: 12px;
             background: Theme.card;
             clip: true;
             VerticalLayout {
@@ -1095,12 +1108,10 @@ export component AppWindow inherits Window {
         // ---- the agent's pages, over the stage ----
         if App.screen == 2 && App.page != 0: Rectangle {
             x: 0px;
-            y: root.top-inset + 48px;
+            y: root.top-inset + 6px;
             width: root.width;
             height: root.height - self.y - root.bottom-inset;
-            background: Theme.stage-solid;
-            border-top-left-radius: 15px;
-            border-top-right-radius: 15px;
+            background: Theme.stage;
             clip: true;
             TouchArea { }
             if App.page == 1: SkillsPage { }
@@ -1743,7 +1754,7 @@ export component AppWindow inherits Window {
         }
 
         // ---- floating layers: one scrim, then whichever sheet or dialog is open ----
-        if (App.overlay >= 2 && App.overlay <= 4) || App.overlay == 11: Rectangle {
+        if App.overlay == 3 || App.overlay == 4 || App.overlay == 11: Rectangle {
             background: Theme.scrim;
             TouchArea {
                 clicked => {
@@ -1753,7 +1764,7 @@ export component AppWindow inherits Window {
         }
 
         // Menus drop over the page without dimming it; a tap outside closes them.
-        if App.overlay == 6 || App.overlay == 8 || App.overlay == 13 || App.overlay == 14: TouchArea {
+        if App.overlay == 2 || App.overlay == 6 || App.overlay == 8 || App.overlay == 13 || App.overlay == 14: TouchArea {
             clicked => {
                 App.overlay = 0;
             }
@@ -2236,64 +2247,61 @@ export component AppWindow inherits Window {
             bottom-inset: root.bottom-inset;
         }
 
-        // What can be done with one chat.
-        if App.overlay == 2: Rectangle {
-            x: 0px;
-            y: root.height - self.height;
-            width: root.width;
-            height: actions.preferred-height;
-            background: Theme.elevated;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.ink-10;
-            TouchArea { }
-            actions := VerticalLayout {
-                padding: 10px;
-                padding-bottom: root.bottom-safe + 12px;
-                spacing: 2px;
+        // What can be done with one chat: the title's dropdown, under the chat bar.
+        if App.overlay == 2: MenuPanel {
+            x: 8px;
+            y: root.top-inset + 60px;
+            width: root.width - 16px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 8px;
+                padding-bottom: 8px;
                 Text {
-                    height: 44px;
-                    text: App.target-title != "" ? App.target-title : Tr.new-chat;
-                    color: Theme.text-3;
-                    font-size: 13px;
-                    vertical-alignment: center;
-                    horizontal-alignment: left;
+                    horizontal-stretch: 1;
+                    text: App.target-title != "" ? App.target-title : Tr.untitled;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    max-height: 44px;
                     overflow: elide;
                 }
-                SheetAction {
-                    icon: @image-url("../assets/icons/pencil.svg");
-                    label: Tr.rename;
-                    tapped => {
-                        App.rename-text = App.target-title;
-                        App.dialog-kind = 0;
-                        App.overlay = 3;
-                    }
+            }
+            MenuSeparator { }
+            MenuItem {
+                icon: @image-url("../assets/icons/pencil.svg");
+                label: Tr.rename;
+                tapped => {
+                    App.rename-text = App.target-title;
+                    App.dialog-kind = 0;
+                    App.overlay = 3;
                 }
-                SheetAction {
-                    icon: @image-url("../assets/icons/pin.svg");
-                    label: App.target-pinned ? Tr.unpin : Tr.pin;
-                    tapped => {
-                        App.pin-chat(App.target-id, !App.target-pinned);
-                        App.overlay = 0;
-                    }
+            }
+            MenuItem {
+                icon: @image-url("../assets/icons/pin.svg");
+                label: App.target-pinned ? Tr.unpin : Tr.pin;
+                tapped => {
+                    App.pin-chat(App.target-id, !App.target-pinned);
+                    App.overlay = 0;
                 }
-                SheetAction {
-                    icon: @image-url("../assets/icons/folder.svg");
-                    label: Tr.archive;
-                    tapped => {
-                        App.archive-session(App.target-id);
-                        App.overlay = 0;
-                    }
+            }
+            MenuItem {
+                icon: @image-url("../assets/icons/archive.svg");
+                label: Tr.archive;
+                tapped => {
+                    App.archive-session(App.target-id);
+                    App.overlay = 0;
                 }
-                SheetAction {
-                    icon: @image-url("../assets/icons/trash-2.svg");
-                    label: Tr.delete-label;
-                    danger: true;
-                    tapped => {
-                        App.dialog-kind = 0;
-                        App.overlay = 4;
-                    }
+            }
+            MenuSeparator { }
+            MenuItem {
+                icon: @image-url("../assets/icons/trash-2.svg");
+                label: Tr.delete-label;
+                danger: true;
+                tapped => {
+                    App.dialog-kind = 0;
+                    App.overlay = 4;
                 }
             }
         }
@@ -2306,11 +2314,11 @@ export component AppWindow inherits Window {
             height: dialog.preferred-height;
             border-radius: 8px;
             border-width: 1px;
-            border-color: Theme.ink-10;
-            background: Theme.elevated;
+            border-color: Theme.floating-rim;
+            background: Theme.floating;
             drop-shadow-blur: 24px;
             drop-shadow-offset-y: 8px;
-            drop-shadow-color: #00000080;
+            drop-shadow-color: Theme.dark ? #00000080 : #00000014;
             TouchArea { }
             dialog := VerticalLayout {
                 padding: 16px;
@@ -2318,9 +2326,8 @@ export component AppWindow inherits Window {
                 Text {
                     text: App.overlay == 3 ? (App.dialog-kind == 3 ? Tr.new-folder : Tr.rename) : Tr.delete-label;
                     font-family: Theme.display;
-                    font-weight: 300;
-                    font-size: 24px;
-                    letter-spacing: -1px;
+                    font-weight: 400;
+                    font-size: 30px;
                     color: Theme.text;
                 }
                 if App.overlay == 3: Field {
@@ -2379,43 +2386,54 @@ export component AppWindow inherits Window {
 
         // Settings: on compact a page is the whole window.
         if App.overlay == 5: Rectangle {
-            background: Theme.stage-solid;
+            background: Theme.stage;
             TouchArea { }
             VerticalLayout {
-                padding-top: root.top-inset;
+                padding-top: root.top-inset + 6px;
                 padding-bottom: root.bottom-safe;
                 HorizontalLayout {
-                    height: 56px;
-                    padding-left: 6px;
-                    padding-right: 16px;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    spacing: 6px;
+                    height: 48px;
+                    padding-left: 8px;
+                    padding-top: 2px;
+                    padding-bottom: 2px;
                     Tile {
                         icon: @image-url("../assets/icons/arrow-left.svg");
                         tapped => {
                             App.overlay = 0;
                         }
                     }
-                    Text {
+                    Rectangle {
                         horizontal-stretch: 1;
-                        text: Tr.settings;
-                        font-family: Theme.display;
-                        font-weight: 300;
-                        font-size: 30px;
-                        letter-spacing: -1px;
-                        color: Theme.text;
-                        vertical-alignment: center;
                     }
                 }
                 Flickable {
                     vertical-stretch: 1;
                     VerticalLayout {
                         alignment: start;
-                        padding: 16px;
-                        spacing: 24px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-bottom: 24px;
+                        spacing: 28px;
+                        VerticalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 6px;
+                            Text {
+                                text: Tr.settings;
+                                font-family: Theme.display;
+                                font-size: 40px;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: Tr.settings-desc;
+                                font-size: 14px;
+                                color: Theme.text-2;
+                                wrap: word-wrap;
+                            }
+                        }
                         SettingsCard {
                             title: Tr.appearance;
+                            description: Tr.appearance-desc;
                             SettingRow {
                                 label: Tr.theme;
                                 VerticalLayout {
@@ -2475,6 +2493,7 @@ export component AppWindow inherits Window {
                         }
                         SettingsCard {
                             title: Tr.connection;
+                            description: Tr.connection-desc;
                             SettingRow {
                                 label: Tr.gateway;
                                 value: App.host;
