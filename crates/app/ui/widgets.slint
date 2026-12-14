@@ -813,7 +813,7 @@ export component TranscriptRow inherits Rectangle {
             alignment: mod(root.line.level, 10) == 1 ? LayoutAlignment.end : LayoutAlignment.start;
             padding-left: mod(root.line.level, 10) == 1 ? 28px : 0px;
             Rectangle {
-                property <length> widest: min(300px * Theme.chat-scale, root.width - Theme.inset * 2 - 28px);
+                property <length> widest: 260px * Theme.chat-scale;
                 property <float> ratio: root.line.has-image && root.line.image.width > 0 ? root.line.image.height / root.line.image.width : 0.75;
                 width: root.line.has-image ? min(self.widest, max(96px, root.line.image.width * 1px)) : self.widest * 0.7;
                 height: min(self.width * self.ratio, 420px);
