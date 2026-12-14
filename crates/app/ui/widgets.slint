@@ -222,6 +222,8 @@ component CodeBox inherits Rectangle {
             content-width: max(self.width, table.preferred-width);
             content-height: table.preferred-height;
             table := Text {
+                x: 0px;
+                y: 0px;
                 text: root.code;
                 font-family: Theme.mono;
                 font-size: 12.5px * Theme.chat-scale;

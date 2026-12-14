@@ -901,12 +901,19 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    Text {
-                        text: Tr.signin-help;
-                        color: Theme.text-4;
-                        font-family: Theme.mono;
-                        font-size: 11.5px;
-                        wrap: word-wrap;
+                    Rectangle {
+                        border-radius: 9px;
+                        background: Theme.stage;
+                        HorizontalLayout {
+                            padding: 14px;
+                            Text {
+                                text: Tr.signin-help;
+                                color: Theme.text-3;
+                                font-family: Theme.mono;
+                                font-size: 11.5px;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
                 }
             }
