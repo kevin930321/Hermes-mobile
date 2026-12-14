@@ -46,12 +46,38 @@ launch skills         12-skills       10
 launch files-panel    13-files-panel  10
 launch media          14-media        10
 
-# The attach button opens the system's file manager through the Java picker shim.
+# The attach button opens the system's file manager through the Java picker shim; a file picked
+# there comes back to the app (the shim's result, read through the content resolver).
+adb shell 'echo hermes picker test > /sdcard/Download/hermes-test.txt'
+adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || true
 launch picker         15-picker       10
 focus="$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2)"
 echo "$focus"
 if echo "$focus" | grep -qi documentsui; then
   echo "ok: the system file picker opened"
+  # Find the test file in the picker and tap it (Recent, else the Downloads root).
+  tap_file() {
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+    adb pull /sdcard/ui.xml "$OUT/picker-ui.xml" >/dev/null 2>&1 || return 1
+    python3 - "$OUT/picker-ui.xml" <<'PY' > "$OUT/tap.txt" || return 1
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r'text="hermes-test\.txt"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+if not m:
+    sys.exit(1)
+x1, y1, x2, y2 = map(int, m.groups())
+print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+    adb shell input tap $(cat "$OUT/tap.txt")
+  }
+  tap_file || echo "::warning::The test file was not found in the picker"
+  sleep 5
+  adb exec-out screencap -p > "$OUT/16-picked.png" || true
+  if adb logcat -d | grep -q "hermes-mobile: attached hermes-test.txt"; then
+    echo "ok: a picked file came back to the app"
+  else
+    echo "::warning::The picked file was not seen coming back (the picker UI may differ on this image)"
+  fi
 else
   echo "::error::The system file picker did not open"
   status=1

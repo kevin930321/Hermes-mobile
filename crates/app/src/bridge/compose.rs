@@ -141,7 +141,10 @@ impl Ui {
 
     fn add_picked(&mut self, picked: Result<platform::Picked, String>) {
         match picked {
-            Ok(file) => self.attach(file.name, file.mime, file.bytes),
+            Ok(file) => {
+                eprintln!("hermes-mobile: attached {} ({} bytes, {})", file.name, file.bytes.len(), file.mime);
+                self.attach(file.name, file.mime, file.bytes)
+            }
             Err(error) => self.show_toast(&error),
         }
     }
